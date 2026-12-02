@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { addHabit, updateHabit, useStore } from "../lib/store";
 import { go } from "../lib/hooks";
 import { todayFor } from "../lib/dates";
-import { HABIT_COLORS } from "../lib/types";
+import { HABIT_COLORS, HABIT_ICONS } from "../lib/types";
 import type { GoalMode } from "../lib/stats";
 import { Icon } from "./parts";
 
@@ -19,6 +19,8 @@ export default function HabitForm({ id }: { id?: string }) {
   const [goal, setGoal] = useState(String(existing?.goal ?? 100));
   const [goalMode, setGoalMode] = useState<GoalMode>(existing?.goalMode ?? "streak");
   const [color, setColor] = useState(existing?.color ?? HABIT_COLORS[0]);
+  const [dailyTarget, setDailyTarget] = useState(String(existing?.dailyTarget ?? 1));
+  const [icon, setIcon] = useState(existing?.icon ?? "");
   const [rolloverHour, setRolloverHour] = useState(existing?.rolloverHour ?? 0);
   const [error, setError] = useState("");
 
@@ -27,9 +29,11 @@ export default function HabitForm({ id }: { id?: string }) {
     const g = Number(goal);
     if (!name.trim()) return setError("Ge vanan ett namn.");
     if (!Number.isInteger(g) || g < 1 || g > 10000) return setError("Målet ska vara ett heltal mellan 1 och 10 000 dagar.");
+    const dt = Number(dailyTarget);
+    if (!Number.isInteger(dt) || dt < 1 || dt > 100) return setError("Antal gånger per dag ska vara ett heltal mellan 1 och 100.");
     if (!startDate) return setError("Välj ett startdatum.");
     if (startDate > todayFor(rolloverHour)) return setError("Startdatumet kan inte ligga i framtiden.");
-    const input = { name: name.trim().slice(0, 60), startDate, goal: g, goalMode, color, rolloverHour };
+    const input = { name: name.trim().slice(0, 60), startDate, goal: g, goalMode, color, rolloverHour, dailyTarget: dt, icon };
     if (editing && id) { updateHabit(id, input); go(`/h/${id}`); }
     else go(`/h/${addHabit(input)}`);
   }
@@ -75,6 +79,22 @@ export default function HabitForm({ id }: { id?: string }) {
               ? "Ett avbrott nollar räknaren. Längsta streak och totalt antal sparas ändå."
               : "Räknaren tål avbrott och visar hur många dagar du klarat sammanlagt."}
           </span>
+        </div>
+        <div className="field">
+          <label htmlFor="daily">Antal gånger per dag</label>
+          <input id="daily" type="number" inputMode="numeric" min={1} max={100} value={dailyTarget} onChange={(e) => setDailyTarget(e.target.value)} />
+          <span className="hint">
+            1 = en knapp per dag. Över 1 får du en räknare, och dagen räknas som klarad först när du nått antalet. Ändringen gäller nya registreringar; redan klarade dagar förblir klarade.
+          </span>
+        </div>
+        <div className="field">
+          <span className="lbl" id="icon-lbl">Ikon</span>
+          <div className="icons" role="group" aria-labelledby="icon-lbl">
+            <button type="button" aria-pressed={icon === ""} onClick={() => setIcon("")}>Ingen</button>
+            {HABIT_ICONS.map((i) => (
+              <button key={i} type="button" aria-label={`Ikon ${i}`} aria-pressed={icon === i} onClick={() => setIcon(i)}>{i}</button>
+            ))}
+          </div>
         </div>
         <div className="field">
           <span className="lbl" id="color-lbl">Färg</span>

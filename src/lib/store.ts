@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { supabase } from "./supabase";
 import { emptyState, type DayRec, type Habit, type LocalState } from "./types";
-import type { DayMap, Status } from "./stats";
+import { statusForCount, type DayMap, type Status } from "./stats";
 import { todayFor } from "./dates";
 
 // Lokalt först. Skärmen läser alltid ur `state`, som ligger i localStorage, så
@@ -44,6 +44,8 @@ export function initStore(uid: string) {
   try {
     const raw = localStorage.getItem(KEY(uid));
     if (raw) loaded = { ...emptyState(), ...JSON.parse(raw) };
+    // Vanor sparade före dagsmål och ikon fanns saknar fälten.
+    for (const h of Object.values(loaded.habits)) { h.dailyTarget ??= 1; h.icon ??= ""; }
   } catch { /* trasig cache: börja om, servern fyller på */ }
   state = loaded;
   emit();
@@ -77,7 +79,7 @@ export function toDayMap(recs: Record<string, DayRec> | undefined): DayMap {
 const now = () => new Date().toISOString();
 const addDirty = (list: string[], key: string) => (list.includes(key) ? list : [...list, key]);
 
-export type HabitInput = Pick<Habit, "name" | "startDate" | "goal" | "goalMode" | "color" | "rolloverHour">;
+export type HabitInput = Pick<Habit, "name" | "startDate" | "goal" | "goalMode" | "color" | "rolloverHour" | "dailyTarget" | "icon">;
 
 export function addHabit(input: HabitInput): string {
   const id = crypto.randomUUID();
@@ -94,13 +96,25 @@ export function updateHabit(id: string, patch: Partial<HabitInput> & { archived?
   commit({ ...state, habits: { ...state.habits, [id]: habit }, dirtyHabits: addDirty(state.dirtyHabits, id) });
 }
 
-export function setDay(habitId: string, day: string, status: Status) {
-  const rec: DayRec = { s: status, u: now() };
+function writeDay(habitId: string, day: string, rec: DayRec) {
   commit({
     ...state,
     days: { ...state.days, [habitId]: { ...state.days[habitId], [day]: rec } },
     dirtyDays: addDirty(state.dirtyDays, `${habitId}|${day}`),
   });
+}
+
+/** Sätter dagens status. "Klarad" betyder dagsmålet uppnått; annat nollar antalet. */
+export function setDay(habitId: string, day: string, status: Status) {
+  const target = state.habits[habitId]?.dailyTarget ?? 1;
+  writeDay(habitId, day, { s: status, u: now(), n: status === "done" ? target : 0 });
+}
+
+/** Sätter antal gånger en dag; statusen följer av dagsmålet. */
+export function setCount(habitId: string, day: string, count: number) {
+  const target = state.habits[habitId]?.dailyTarget ?? 1;
+  const n = Math.max(0, Math.min(1000, Math.round(count)));
+  writeDay(habitId, day, { s: statusForCount(n, target, state.days[habitId]?.[day]?.s), u: now(), n });
 }
 
 /** Dagens datum för en vana, med dess dygnsgräns. */
@@ -152,7 +166,7 @@ export async function sync() {
 function habitRow(h: Habit) {
   return {
     id: h.id, name: h.name, start_date: h.startDate, goal: h.goal, goal_mode: h.goalMode, color: h.color,
-    rollover_hour: h.rolloverHour, archived: h.archived, created_at: h.createdAt, updated_at: h.updatedAt,
+    rollover_hour: h.rolloverHour, archived: h.archived, daily_target: h.dailyTarget, icon: h.icon, created_at: h.createdAt, updated_at: h.updatedAt,
   };
 }
 
@@ -177,7 +191,7 @@ async function push() {
     const rec = state.days[habitId]?.[day];
     if (!rec) return [];
     sentDays[key] = rec.u;
-    return [{ habit_id: habitId, day, status: rec.s, updated_at: rec.u }];
+    return [{ habit_id: habitId, day, status: rec.s, count: rec.n ?? null, updated_at: rec.u }];
   });
   for (let i = 0; i < dayRows.length; i += CHUNK) {
     const { error } = await db.rpc("upsert_habit_days", { rows: dayRows.slice(i, i + CHUNK) });
@@ -234,7 +248,7 @@ async function pull() {
     if (local && ts(local.updatedAt) > ts(r.updated_at)) continue;
     habits[r.id] = {
       id: r.id, name: r.name, startDate: r.start_date, goal: r.goal, goalMode: r.goal_mode, color: r.color,
-      rolloverHour: r.rollover_hour, archived: r.archived, createdAt: r.created_at, updatedAt: r.updated_at,
+      rolloverHour: r.rollover_hour, archived: r.archived, dailyTarget: r.daily_target ?? 1, icon: r.icon ?? "", createdAt: r.created_at, updatedAt: r.updated_at,
     };
   }
 
@@ -244,7 +258,7 @@ async function pull() {
     const local = days[r.habit_id]?.[r.day];
     if (local && ts(local.u) > ts(r.updated_at)) continue;
     if (!touched.has(r.habit_id)) { days[r.habit_id] = { ...days[r.habit_id] }; touched.add(r.habit_id); }
-    days[r.habit_id][r.day] = { s: r.status, u: r.updated_at };
+    days[r.habit_id][r.day] = { s: r.status, u: r.updated_at, ...(r.count != null ? { n: r.count } : {}) };
   }
 
   state = {

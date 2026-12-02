@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { addDays } from "../lib/dates";
 import { useToday, useOnline } from "../lib/hooks";
-import { computeStats, daysLeft, goalProgress, goalUnit, type DayMap } from "../lib/stats";
-import { toDayMap, useStore, useSyncInfo } from "../lib/store";
+import { computeStats, countOf, daysLeft, goalProgress, goalUnit, type DayMap } from "../lib/stats";
+import { setCount, setDay, toDayMap, useStore, useSyncInfo } from "../lib/store";
 import type { Habit } from "../lib/types";
 
 export function Icon({ name }: { name: "back" | "plus" | "gear" | "edit" }) {
@@ -23,8 +23,9 @@ export function useHabitStats(habit: Habit) {
   const days: DayMap = useMemo(() => toDayMap(recs), [recs]);
   const stats = useMemo(() => computeStats(days, habit.startDate, today), [days, habit.startDate, today]);
   const progress = goalProgress(stats, habit.goalMode);
+  const count = countOf(recs?.[today], habit.dailyTarget);
   return {
-    today, days, stats, progress,
+    today, days, stats, progress, count,
     left: daysLeft(progress, habit.goal),
     pct: Math.min(100, (progress / habit.goal) * 100),
     unit: goalUnit(habit.goalMode),
@@ -57,4 +58,37 @@ export function SyncBadge() {
   else if (info.status === "error") { text = "Synk misslyckades"; cls = "warn"; }
   else if (info.status === "idle") { text = "Ej synkad än"; cls = "busy"; }
   return <span className={`sync ${cls}`} title={info.message}><i />{text}</span>;
+}
+
+/**
+ * Dagens knapp. Dagsmål 1: som förut, en knapp. Dagsmål över 1: en räknare med
+ * +1 och −1; dagen blir klarad när antalet når målet.
+ */
+export function DayControl({ habit, day, count, big }: { habit: Habit; day: string; count: number; big?: boolean }) {
+  const target = habit.dailyTarget;
+  const style = big ? { minHeight: 56, fontSize: 17 } : undefined;
+  if (target <= 1) {
+    const done = count >= 1;
+    return (
+      <button type="button" className={`btn block ${done ? "on" : ""}`} style={style} aria-pressed={done}
+        onClick={() => setDay(habit.id, day, done ? "none" : "done")}>
+        {done ? "✓ Klart idag (tryck för att ångra)" : "Klarade idag"}
+      </button>
+    );
+  }
+  const done = count >= target;
+  return (
+    <div className="counter">
+      <button type="button" className="btn ghost" aria-label="Ta bort en gång" disabled={count <= 0}
+        onClick={() => setCount(habit.id, day, count - 1)}>−</button>
+      <button type="button" className={`btn ${done ? "on" : ""}`} style={style} aria-label={`Lägg till en gång, ${count} av ${target} idag`}
+        onClick={() => setCount(habit.id, day, count + 1)}>
+        {done ? "✓ " : "+1  "}<span className="num">{count}/{target}</span>{done ? " klart idag" : " idag"}
+      </button>
+    </div>
+  );
+}
+
+export function HabitName({ habit }: { habit: Habit }) {
+  return <>{habit.icon && <span aria-hidden="true">{habit.icon} </span>}{habit.name}</>;
 }
