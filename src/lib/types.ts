@@ -7,6 +7,10 @@ export interface Habit {
   goal: number;
   goalMode: GoalMode;
   color: string;
+  /** Antal gånger per dag som krävs för att dagen ska räknas som klarad (1–100). */
+  dailyTarget: number;
+  /** Emoji som visas före namnet, eller tom sträng för ingen. */
+  icon: string;
   /** Timme då dygnet byter (0–6). 3 betyder att 00:00–02:59 räknas som gårdagen. */
   rolloverHour: number;
   archived: boolean;
@@ -17,6 +21,8 @@ export interface Habit {
 
 export interface DayRec {
   s: Status;
+  /** Antal gånger den dagen. Saknas på rader från före dagsmålet fanns: 'done' tolkas då som målet uppnått. */
+  n?: number;
   /** ISO-tid för ändringen. */
   u: string;
 }
@@ -42,3 +48,8 @@ export const emptyState = (): LocalState => ({
 });
 
 export const HABIT_COLORS = ["#1c7c5d", "#2f6fb5", "#b4572b", "#8a4fb3", "#b08a1e", "#c2475f"];
+
+export const HABIT_ICONS = [
+  "💧", "🏃", "🧘", "📚", "💪", "🚴", "🥗", "😴", "💊", "🚭", "🍷", "🦷",
+  "✍️", "🎸", "🧹", "🌱", "🚶", "🏊", "🎯", "⭐", "❤️", "☀️", "🧠", "💰",
+];

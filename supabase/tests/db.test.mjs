@@ -121,5 +121,14 @@ ok("byte av nyckel gör den gamla ogiltig",
   (await as(null, `select public.habit_widget($1) as d`, [tokA], "anon")).rows[0].d === null
   && (await as(null, `select public.habit_widget($1) as d`, [nyTok], "anon")).rows[0].d !== null);
 
+console.log("\n── Dagsmål och ikon ──");
+await tillåts("vana med dagsmål 8 och ikon", () => up(A, [habit(H2, { daily_target: 8, icon: "💧" })]));
+ok("dagsmål och ikon sparas", (await as(A, `select daily_target, icon from habits where id = $1`, [H2])).rows[0].daily_target === 8);
+await tillåts("gammal klient utan nya fält får default 1", () => up(A, [habit("33333333-3333-3333-3333-333333333333")]));
+ok("default dagsmål 1", (await as(A, `select daily_target, icon from habits where id = '33333333-3333-3333-3333-333333333333'`)).rows[0].daily_target === 1);
+await nekas("dagsmål 0 avvisas", () => up(A, [habit("44444444-4444-4444-4444-444444444444", { daily_target: 0 })]));
+await tillåts("dagpost med antal", () => upd(A, [{ habit_id: H2, day: "2026-10-01", status: "none", count: 3, updated_at: T("12:00:00") }]));
+ok("antal sparas", (await as(A, `select count from habit_days where habit_id = $1 and day = '2026-10-01'`, [H2])).rows[0].count === 3);
+
 console.log(`\n${pass} OK, ${fail} misslyckade`);
 process.exit(fail ? 1 : 0);

@@ -1,17 +1,16 @@
 import { useState } from "react";
-import { activeHabits, archivedHabits, setDay, updateHabit, useStore } from "../lib/store";
+import { activeHabits, archivedHabits, updateHabit, useStore } from "../lib/store";
 import { go } from "../lib/hooks";
 import type { Habit } from "../lib/types";
-import { Bar, Icon, Strip, SyncBadge, useHabitStats } from "./parts";
+import { Bar, DayControl, HabitName, Icon, Strip, SyncBadge, useHabitStats } from "./parts";
 
 function HabitCard({ habit }: { habit: Habit }) {
-  const { today, days, stats, progress, left, pct, unit } = useHabitStats(habit);
-  const done = days[today] === "done";
+  const { today, days, stats, progress, left, pct, unit, count } = useHabitStats(habit);
   return (
     <article className="card habit">
       <a href={`#/h/${habit.id}`} className="habit" style={{ textDecoration: "none", color: "inherit" }}>
         <div className="row1">
-          <span className="name">{habit.name}</span>
+          <span className="name"><HabitName habit={habit} /></span>
           <span className="sub">mål {habit.goal}</span>
         </div>
         <div>
@@ -22,14 +21,7 @@ function HabitCard({ habit }: { habit: Habit }) {
         <div className="sub"><b style={{ color: "var(--ink)" }}>{left === 0 ? "Målet nått" : `${left} dagar kvar`}</b> · totalt {stats.total} klarade</div>
         <Strip days={days} today={today} />
       </a>
-      <button
-        type="button"
-        className={`btn block ${done ? "on" : ""}`}
-        aria-pressed={done}
-        onClick={() => setDay(habit.id, today, done ? "none" : "done")}
-      >
-        {done ? "✓ Klart idag (tryck för att ångra)" : "Klarade idag"}
-      </button>
+      <DayControl habit={habit} day={today} count={count} />
     </article>
   );
 }
@@ -66,7 +58,7 @@ export default function HabitList() {
           </button>
           {showArchived && archived.map((h) => (
             <div className="card" key={h.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <span>{h.name}</span>
+              <span><HabitName habit={h} /></span>
               <button className="btn ghost" onClick={() => updateHabit(h.id, { archived: false })}>Återställ</button>
             </div>
           ))}

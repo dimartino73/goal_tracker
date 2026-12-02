@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-import { computeStats, describeChange, type DayMap } from "./stats";
+import { computeStats, countOf, describeChange, statusForCount, type DayMap } from "./stats";
 import { addDays, todayFor } from "./dates";
 
 const TODAY = "2026-10-14";
@@ -112,5 +112,23 @@ describe("widget-kopian räknar som appen", () => {
     expect(widget.pickHabits(data, "")).toHaveLength(2);
     expect(widget.pickHabits(data, "löp")).toEqual([{ name: "Löpning" }]);
     expect(widget.pickHabits(data, "xyz")).toEqual([]);
+  });
+});
+
+describe("dagligt antal", () => {
+  it("klarad först när antalet nått dagsmålet", () => {
+    expect(statusForCount(2, 3, undefined)).toBe("none");
+    expect(statusForCount(3, 3, "none")).toBe("done");
+    expect(statusForCount(5, 3, "miss")).toBe("done");
+  });
+  it("behåller missad under målet, och nollar klarad när antalet minskas", () => {
+    expect(statusForCount(1, 3, "miss")).toBe("miss");
+    expect(statusForCount(2, 3, "done")).toBe("none");
+  });
+  it("äldre rader utan antal tolkas utifrån status", () => {
+    expect(countOf({ s: "done" }, 4)).toBe(4);
+    expect(countOf({ s: "none" }, 4)).toBe(0);
+    expect(countOf({ s: "none", n: 2 }, 4)).toBe(2);
+    expect(countOf(undefined, 4)).toBe(0);
   });
 });

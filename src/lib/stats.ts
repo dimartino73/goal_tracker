@@ -89,3 +89,19 @@ export function describeChange(before: number, after: number, mode: GoalMode): s
   const merged = mode === "streak" && after - before > 1 ? " (två perioder slogs ihop)" : "";
   return `${label}: ${before} → ${after}${merged}`;
 }
+
+/**
+ * Status för en dag utifrån antal gånger. Når antalet dagsmålet är dagen klarad.
+ * Under målet är dagen "ej angiven", utom om den uttryckligen markerats som
+ * missad: då ligger den kvar som missad tills antalet når målet.
+ */
+export function statusForCount(count: number, target: number, prev: Status | undefined): Status {
+  if (count >= target) return "done";
+  return prev === "miss" ? "miss" : "none";
+}
+
+/** Antal gånger för en dag. Äldre rader utan antal: klarad = dagsmålet uppnått. */
+export function countOf(rec: { s: Status; n?: number } | undefined, target: number): number {
+  if (!rec) return 0;
+  return rec.n ?? (rec.s === "done" ? target : 0);
+}
