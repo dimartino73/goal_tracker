@@ -29,6 +29,7 @@ function HabitScreen({ habit, tab }: { habit: Habit; tab: Tab }) {
         <h1><HabitName habit={habit} /></h1>
         <a className="iconbtn" href={`#/h/${habit.id}/redigera`} aria-label="Redigera vanan"><Icon name="edit" /></a>
       </div>
+      {habit.description && <p className="habit-desc">{habit.description}</p>}
       <nav className="tabs" aria-label="Vyer">
         {([["idag", "Idag"], ["kalender", "Kalender"], ["statistik", "Statistik"]] as const).map(([t, label]) => (
           <a key={t} href={`#/h/${habit.id}${t === "idag" ? "" : "/" + t}`} aria-current={tab === t ? "page" : undefined}>{label}</a>
