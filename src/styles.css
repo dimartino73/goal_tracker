@@ -166,3 +166,6 @@ ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column;
 .chips button[aria-pressed="true"] { border-color: currentColor; font-weight: 600; }
 .summary { font-size: 13px; padding: 10px 12px; border-radius: 10px; background: rgba(127,127,127,.12); }
 .habit-desc { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.ticks { display: flex; gap: 6px; margin-bottom: 8px; }
+.ticks button { flex: 1; height: 14px; max-width: 48px; border-radius: 6px; border: 1.5px solid rgba(127,127,127,.5); background: transparent; padding: 0; cursor: pointer; }
+.counter { margin-top: 0; }
