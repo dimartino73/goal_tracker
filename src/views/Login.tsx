@@ -10,12 +10,12 @@ function explain(message: string): string {
   return `Kunde inte nå Supabase (${host}). Kontrollera att VITE_SUPABASE_URL är projektets adress, t.ex. https://abcdefgh.supabase.co, och att nätet fungerar.`;
 }
 
-export default function Login() {
+export default function Login({ linkError }: { linkError?: string | null }) {
   const [mode, setMode] = useState<"in" | "ny">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(linkError ? "Länken fungerade inte eller har gått ut. Skicka en ny." : "");
   const [info, setInfo] = useState("");
 
   async function submit(e: FormEvent) {
@@ -31,6 +31,16 @@ export default function Login() {
       else if (!data.session) setInfo("Kontot är skapat. Bekräfta e-postadressen via länken i mejlet och logga sedan in.");
     }
     setBusy(false);
+  }
+
+  async function forgot() {
+    if (!supabase) return;
+    if (!email) return setError("Fyll i din e-postadress först.");
+    setBusy(true); setError(""); setInfo("");
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    setBusy(false);
+    if (error) setError(explain(error.message));
+    else setInfo("Om adressen har ett konto skickas en länk. Öppna den i samma webbläsare och välj ett nytt lösenord.");
   }
 
   return (
@@ -50,6 +60,9 @@ export default function Login() {
         {error && <div className="error" role="alert">{error}</div>}
         {info && <div className="notice">{info}</div>}
         <button className="btn block" disabled={busy}>{busy ? "Vänta …" : mode === "in" ? "Logga in" : "Skapa konto"}</button>
+        {mode === "in" && (
+          <button type="button" className="link" disabled={busy} onClick={forgot}>Glömt lösenord? Skicka återställningslänk</button>
+        )}
         <button type="button" className="link" onClick={() => { setMode(mode === "in" ? "ny" : "in"); setError(""); setInfo(""); }}>
           {mode === "in" ? "Ny här? Skapa konto" : "Har du redan konto? Logga in"}
         </button>
