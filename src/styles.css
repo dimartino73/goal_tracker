@@ -9,6 +9,7 @@
   --accent: #1c7c5d;
   --accent-ink: #ffffff;
   --accent-soft: #d6ede3;
+  --part: #e0a100;
   --miss: #bf4a40;
   --miss-soft: #f6dcd8;
   --empty: #c3cfc9;
@@ -20,7 +21,7 @@
   :root {
     --bg: #0d1512; --surface: #18231f; --surface-2: #101a17; --ink: #e8f1ed; --muted: #92a69d;
     --line: #2a3a34; --accent: #4cc596; --accent-ink: #06231a; --accent-soft: #1d3a30;
-    --miss: #ef7b70; --miss-soft: #3b211e; --empty: #3a4b44;
+    --part: #f2b705; --miss: #ef7b70; --miss-soft: #3b211e; --empty: #3a4b44;
   }
 }
 
@@ -115,19 +116,19 @@ input[type=text], input[type=email], input[type=password], input[type=number], i
 .dow { font-size: 11px; color: var(--muted); text-align: center; }
 .day { aspect-ratio: 1; min-height: 40px; border-radius: 10px; border: 1.5px dashed var(--empty); background: transparent; font-size: 14px; font-variant-numeric: tabular-nums; padding: 0; display: flex; align-items: center; justify-content: center; }
 .day.done { background: var(--accent); border: 1.5px solid var(--accent); color: var(--accent-ink); font-weight: 600; }
-.day.miss { background: var(--miss-soft); border: 1.5px solid var(--miss); color: var(--miss); font-weight: 600; }
+.day.miss { background: var(--miss); border: 1.5px solid var(--miss); color: #fff; font-weight: 600; }
 .day.off { border: 0; color: var(--empty); cursor: default; }
 .day.sel { outline: 3px solid var(--ink); outline-offset: 1px; }
 .day.today { text-decoration: underline; text-underline-offset: 3px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin-top: 12px; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -2px; margin-right: 5px; border: 1.5px dashed var(--empty); }
 .legend i.d { background: var(--accent); border: 1.5px solid var(--accent); }
-.legend i.m { background: var(--miss-soft); border: 1.5px solid var(--miss); }
+.legend i.m { background: var(--miss); border: 1.5px solid var(--miss); }
 .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .choices button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 12px; padding: 10px 4px; font-size: 14px; font-weight: 500; min-height: 48px; }
 .choices button[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
 .choices button[data-v="done"][aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.choices button[data-v="miss"][aria-pressed="true"] { background: var(--miss-soft); color: var(--miss); border-color: var(--miss); }
+.choices button[data-v="miss"][aria-pressed="true"] { background: var(--miss); color: #fff; border-color: var(--miss); }
 
 .months { display: flex; flex-direction: column; gap: 10px; }
 .mrow { display: grid; grid-template-columns: 44px 1fr 60px; gap: 8px; align-items: center; font-size: 14px; }
@@ -152,7 +153,7 @@ ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column;
 .counter { display: grid; grid-template-columns: 56px 1fr; gap: 8px; }
 .counter .btn { min-height: 52px; font-size: 17px; }
 .counter .btn:first-child { font-size: 24px; padding: 0; }
-.day.part { background: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent); font-weight: 600; }
+.day.part { background: transparent; border: 1.5px solid var(--part); color: var(--part); font-weight: 600; }
 .legend .p { background: var(--accent-soft); border: 1.5px solid var(--accent); }
 .icons { display: flex; flex-wrap: wrap; gap: 8px; }
 .icons button { min-width: 44px; height: 44px; padding: 0 10px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface-2); font-size: 22px; }
@@ -169,3 +170,6 @@ ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column;
 .ticks { display: flex; gap: 6px; margin-bottom: 8px; }
 .ticks button { flex: 1; height: 14px; max-width: 48px; border-radius: 6px; border: 1.5px solid rgba(127,127,127,.5); background: transparent; padding: 0; cursor: pointer; }
 .counter { margin-top: 0; }
+.tickhead { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; color: var(--muted); }
+.ticks button { transition: background .15s, transform .15s; }
+.ticks button[aria-pressed="true"] { transform: scaleY(1.15); }
