@@ -1,48 +1,109 @@
 // Firande när en dag blir klarad: konfetti (canvas, inga beroenden) och ett valbart ljud
 // (Web Audio, inga ljudfiler). Inställningarna ligger i localStorage per enhet.
-export type SoundKind = "off" | "chime" | "pop" | "fanfare" | "coin" | "tada" | "bell" | "level";
+export type SoundKind = "off" | "applause" | "popper" | "sparkle" | "marimba" | "glock" | "brass";
 export interface Prefs { confetti: boolean; sound: SoundKind }
 
 const KEY = "dagraknare.prefs";
 const DEFAULTS: Prefs = { confetti: true, sound: "off" };
 
+export const SOUNDS: [SoundKind, string][] = [
+  ["off", "Av"], ["applause", "Applåder"], ["popper", "Konfettikanon"], ["sparkle", "Glitter"],
+  ["marimba", "Marimba"], ["glock", "Klockspel"], ["brass", "Trumpetfanfar"],
+];
+
 export function getPrefs(): Prefs {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return DEFAULTS; }
+  try {
+    const p = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    if (!SOUNDS.some(([k]) => k === p.sound)) p.sound = "marimba"; // ljud som tagits bort
+    return p;
+  } catch { return DEFAULTS; }
 }
 export function setPrefs(p: Partial<Prefs>) {
   try { localStorage.setItem(KEY, JSON.stringify({ ...getPrefs(), ...p })); } catch { /* privat läge */ }
 }
 
-export const SOUNDS: [SoundKind, string][] = [
-  ["off", "Av"], ["chime", "Klingande"], ["pop", "Pop"], ["fanfare", "Fanfar"],
-  ["coin", "Mynt (spelkänsla)"], ["tada", "Ta-da"], ["bell", "Klocka"], ["level", "Nivå klar (uppåt)"],
-];
-
 let ctx: AudioContext | undefined;
+let bus: GainNode | undefined;
+
+/** Gemensam utgång: lätt eko för rumsklang och en kompressor så att allt blir högt men utan att klippa. */
+function out(c: AudioContext): GainNode {
+  if (bus) return bus;
+  const comp = c.createDynamicsCompressor();
+  const master = c.createGain(); master.gain.value = 0.9;
+  const delay = c.createDelay(); delay.delayTime.value = 0.13;
+  const fb = c.createGain(); fb.gain.value = 0.3;
+  const wet = c.createGain(); wet.gain.value = 0.28;
+  bus = c.createGain();
+  bus.connect(comp);
+  bus.connect(delay); delay.connect(fb).connect(delay); delay.connect(wet).connect(comp);
+  comp.connect(master).connect(c.destination);
+  return bus;
+}
+
+function noiseBuf(c: AudioContext, secs: number): AudioBuffer {
+  const buf = c.createBuffer(1, Math.floor(c.sampleRate * secs), c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return buf;
+}
+
+/** En ton med snabb attack och exponentiell utklingning; övertoner ger klang. */
+function tone(c: AudioContext, f: number, at: number, len: number, o: { type?: OscillatorType; vol?: number; harm?: number; lp?: number } = {}) {
+  const t = c.currentTime + at;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(o.vol ?? 0.5, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  let node: AudioNode = g;
+  if (o.lp) { const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = o.lp; g.connect(lp); node = lp; }
+  node.connect(out(c));
+  for (const [mult, amp] of [[1, 1], [o.harm ? 2 : 0, 0.4], [o.harm ? 3 : 0, 0.2]] as const) {
+    if (!mult) continue;
+    const osc = c.createOscillator(), og = c.createGain();
+    osc.type = o.type ?? "sine"; osc.frequency.value = f * mult; og.gain.value = amp;
+    osc.connect(og).connect(g); osc.start(t); osc.stop(t + len + 0.05);
+  }
+}
+
+function noiseBurst(c: AudioContext, at: number, len: number, freq: number, q: number, vol: number, sweepTo?: number) {
+  const t = c.currentTime + at;
+  const src = c.createBufferSource(); src.buffer = noiseBuf(c, len + 0.1);
+  const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+  if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + len);
+  const g = c.createGain();
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  src.connect(f).connect(g).connect(out(c)); src.start(t); src.stop(t + len + 0.1);
+}
+
+const C5 = 523.25, E5 = 659.25, G5 = 783.99, C6 = 1046.5, E6 = 1318.5, G6 = 1568;
+
 export function playSound(kind: SoundKind) {
   if (kind === "off") return;
   try {
     ctx ??= new AudioContext();
-    if (ctx.state === "suspended") void ctx.resume();
-    const notes: [number, number, number][] = {   // [frekvens Hz, start s, längd s]
-      chime: [[988, 0, 0.5], [1319, 0.12, 0.7]],
-      pop: [[420, 0, 0.12], [640, 0.06, 0.14]],
-      fanfare: [[523, 0, 0.14], [659, 0.14, 0.14], [784, 0.28, 0.14], [1047, 0.42, 0.5]],
-      coin: [[988, 0, 0.08], [1319, 0.08, 0.5]],
-      tada: [[392, 0, 0.12], [523, 0.12, 0.12], [392, 0.26, 0.1], [784, 0.38, 0.12], [1047, 0.38, 0.9], [1319, 0.38, 0.9]],
-      bell: [[1760, 0, 1.2], [2637, 0, 0.8], [880, 0, 1.4]],
-      level: [[523, 0, 0.1], [587, 0.1, 0.1], [659, 0.2, 0.1], [784, 0.3, 0.1], [880, 0.4, 0.1], [1047, 0.5, 0.6]],
-    }[kind] as [number, number, number][];
-    const t0 = ctx.currentTime;
-    for (const [f, at, len] of notes) {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = kind === "pop" || kind === "coin" || kind === "level" ? "square" : kind === "tada" ? "sawtooth" : "sine";
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t0 + at);
-      g.gain.exponentialRampToValueAtTime(o.type === "sine" ? 0.7 : 0.22, t0 + at + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
-      o.connect(g).connect(ctx.destination);
-      o.start(t0 + at); o.stop(t0 + at + len + 0.05);
+    const c = ctx;
+    if (c.state === "suspended") void c.resume();
+    if (kind === "applause") {
+      for (let i = 0; i < 70; i++) {            // många korta klappar, tätast i mitten
+        const at = Math.random() * 1.9, env = Math.sin((at / 1.9) * Math.PI) + 0.25;
+        noiseBurst(c, at, 0.03 + Math.random() * 0.03, 1500 + Math.random() * 3500, 0.9, 0.9 * env);
+      }
+    } else if (kind === "popper") {
+      noiseBurst(c, 0, 0.22, 6000, 0.7, 1.4, 700);   // smäll
+      tone(c, 220, 0, 0.18, { type: "triangle", vol: 0.7 });
+      for (let i = 0; i < 14; i++) tone(c, 1800 + Math.random() * 2600, 0.12 + Math.random() * 0.7, 0.18, { vol: 0.16 }); // konfettiregn
+    } else if (kind === "sparkle") {
+      for (let i = 0; i < 16; i++) tone(c, 1500 + Math.random() * 3000, i * 0.07 + Math.random() * 0.04, 0.5, { vol: 0.22, harm: 1 });
+      tone(c, C6, 0.9, 1.2, { vol: 0.35, harm: 1 });
+    } else if (kind === "marimba") {
+      [C5, E5, G5, C6, G5, C6, E6].forEach((f, i) => tone(c, f, i * 0.09, i === 6 ? 1.0 : 0.35, { vol: 0.8, harm: 1, lp: 4000 }));
+    } else if (kind === "glock") {
+      [C6, E6, G6, C6 * 2].forEach((f, i) => tone(c, f, i * 0.11, 1.3, { vol: 0.45, harm: 1 }));
+      tone(c, C6, 0.5, 1.6, { vol: 0.3, harm: 1 });
+    } else if (kind === "brass") {
+      const hit = (fs: number[], at: number, len: number) => fs.forEach((f) => tone(c, f, at, len, { type: "sawtooth", vol: 0.28, lp: 2200 }));
+      hit([G5 / 2, C5], 0, 0.16); hit([G5 / 2, C5], 0.18, 0.16); hit([G5 / 2, C5], 0.36, 0.16);
+      hit([C5, E5, G5], 0.56, 0.9);
     }
   } catch { /* ljud ej tillgängligt */ }
 }
