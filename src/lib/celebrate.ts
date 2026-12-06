@@ -1,6 +1,6 @@
 // Firande när en dag blir klarad: konfetti (canvas, inga beroenden) och ett valbart ljud
 // (Web Audio, inga ljudfiler). Inställningarna ligger i localStorage per enhet.
-export type SoundKind = "off" | "chime" | "pop" | "fanfare";
+export type SoundKind = "off" | "chime" | "pop" | "fanfare" | "coin" | "tada" | "bell" | "level";
 export interface Prefs { confetti: boolean; sound: SoundKind }
 
 const KEY = "dagraknare.prefs";
@@ -13,7 +13,10 @@ export function setPrefs(p: Partial<Prefs>) {
   try { localStorage.setItem(KEY, JSON.stringify({ ...getPrefs(), ...p })); } catch { /* privat läge */ }
 }
 
-export const SOUNDS: [SoundKind, string][] = [["off", "Av"], ["chime", "Klingande"], ["pop", "Pop"], ["fanfare", "Fanfar"]];
+export const SOUNDS: [SoundKind, string][] = [
+  ["off", "Av"], ["chime", "Klingande"], ["pop", "Pop"], ["fanfare", "Fanfar"],
+  ["coin", "Mynt (spelkänsla)"], ["tada", "Ta-da"], ["bell", "Klocka"], ["level", "Nivå klar (uppåt)"],
+];
 
 let ctx: AudioContext | undefined;
 export function playSound(kind: SoundKind) {
@@ -25,14 +28,18 @@ export function playSound(kind: SoundKind) {
       chime: [[988, 0, 0.5], [1319, 0.12, 0.7]],
       pop: [[420, 0, 0.12], [640, 0.06, 0.14]],
       fanfare: [[523, 0, 0.14], [659, 0.14, 0.14], [784, 0.28, 0.14], [1047, 0.42, 0.5]],
+      coin: [[988, 0, 0.08], [1319, 0.08, 0.5]],
+      tada: [[392, 0, 0.12], [523, 0.12, 0.12], [392, 0.26, 0.1], [784, 0.38, 0.12], [1047, 0.38, 0.9], [1319, 0.38, 0.9]],
+      bell: [[1760, 0, 1.2], [2637, 0, 0.8], [880, 0, 1.4]],
+      level: [[523, 0, 0.1], [587, 0.1, 0.1], [659, 0.2, 0.1], [784, 0.3, 0.1], [880, 0.4, 0.1], [1047, 0.5, 0.6]],
     }[kind] as [number, number, number][];
     const t0 = ctx.currentTime;
     for (const [f, at, len] of notes) {
       const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = kind === "pop" ? "triangle" : "sine";
+      o.type = kind === "pop" || kind === "coin" || kind === "level" ? "square" : kind === "tada" ? "sawtooth" : "sine";
       o.frequency.value = f;
       g.gain.setValueAtTime(0.0001, t0 + at);
-      g.gain.exponentialRampToValueAtTime(0.25, t0 + at + 0.02);
+      g.gain.exponentialRampToValueAtTime(o.type === "sine" ? 0.7 : 0.22, t0 + at + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
       o.connect(g).connect(ctx.destination);
       o.start(t0 + at); o.stop(t0 + at + len + 0.05);
