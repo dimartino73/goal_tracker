@@ -3,6 +3,8 @@ import type { Session } from "@supabase/supabase-js";
 import { configured, supabase } from "./lib/supabase";
 import { initStore, resetStore, scheduleSync, sync } from "./lib/store";
 import { useRoute } from "./lib/hooks";
+import { authLink } from "./lib/authLink";
+import NewPassword from "./views/NewPassword";
 import Login from "./views/Login";
 import HabitList from "./views/HabitList";
 import HabitView from "./views/HabitView";
@@ -13,8 +15,15 @@ export default function App() {
   const route = useRoute();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
 
+  const [recovery, setRecovery] = useState(authLink.type === "recovery");
+
   useEffect(() => {
     if (!supabase) return;
+    // Inloggning via länk i mejl (nytt lösenord eller magic link).
+    if (authLink.accessToken && authLink.refreshToken) {
+      void supabase.auth.setSession({ access_token: authLink.accessToken, refresh_token: authLink.refreshToken })
+        .then(({ data }) => setSession(data.session));
+    }
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
@@ -47,7 +56,8 @@ export default function App() {
     );
   }
   if (session === undefined) return <main className="shell"><p className="sub">Laddar …</p></main>;
-  if (!session) return <Login />;
+  if (!session) return <Login linkError={authLink.error} />;
+  if (recovery) return <NewPassword onDone={() => setRecovery(false)} />;
 
   const [a, b, c] = route;
   if (a === "ny") return <HabitForm />;
