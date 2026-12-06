@@ -3,6 +3,7 @@ import widgetSource from "../../widget/dagraknare-widget.cjs?raw";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from "../lib/supabase";
 import { sync, useSyncInfo } from "../lib/store";
 import { copyText } from "../lib/hooks";
+import { celebrate, getPrefs, playSound, setPrefs, SOUNDS, type Prefs, type SoundKind } from "../lib/celebrate";
 import { Icon, SyncBadge } from "./parts";
 
 /** Fyller i de fyra värdena överst i widget-skriptet. */
@@ -17,6 +18,8 @@ export function buildWidgetScript(token: string): string {
 export default function Settings({ email }: { email: string }) {
   const info = useSyncInfo();
   const [token, setToken] = useState<string | null | undefined>(undefined);
+  const [prefs, setPrefsState] = useState<Prefs>(getPrefs);
+  const updatePrefs = (p: Partial<Prefs>) => { setPrefs(p); setPrefsState(getPrefs()); };
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [confirmRotate, setConfirmRotate] = useState(false);
@@ -69,6 +72,21 @@ export default function Settings({ email }: { email: string }) {
           <button className="btn ghost" onClick={() => void sync()}>Synka nu</button>
           <button className="btn ghost" onClick={() => void supabase?.auth.signOut()}>Logga ut</button>
         </div>
+      </section>
+
+      <section className="card stack">
+        <h2 className="h3" style={{ margin: 0 }}>Firande</h2>
+        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input type="checkbox" checked={prefs.confetti} onChange={(e) => updatePrefs({ confetti: e.target.checked })} /> Konfetti när en dag blir klarad
+        </label>
+        <div className="field">
+          <label htmlFor="snd">Ljud</label>
+          <select id="snd" value={prefs.sound} onChange={(e) => { const sound = e.target.value as SoundKind; updatePrefs({ sound }); playSound(sound); }}>
+            {SOUNDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+          <span className="hint">Gäller bara den här enheten. Ljudet spelas när du provar det och när en dag blir klarad.</span>
+        </div>
+        <button type="button" className="btn ghost" onClick={() => celebrate("#1c7c5d")}>Prova firandet</button>
       </section>
 
       <section className="card stack">
