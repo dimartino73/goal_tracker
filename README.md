@@ -87,3 +87,9 @@ Widgeten kan inte bocka av en dag. Scriptable saknar knappar i widgets, och ett 
 - Widgeten uppdateras när iOS bestämmer (cirka var 30:e minut som mest). Appen kan inte tvinga fram en uppdatering.
 - Ingen realtid mellan enheter: synk sker vid start, när appen kommer i förgrunden, när nätet återkommer och efter varje ändring.
 - Inloggning med e-post och lösenord. Ingen återställning av lösenord är inbyggd i appen; använd Supabase-dashboarden.
+
+## Ljud, version och uppdatering
+
+- Ljudfilerna i `public/sounds/` kommer från paketet [uisfx](https://github.com/romainsimon/uisfx) (CC0, se `public/sounds/LICENSE-AUDIO.txt`). Applåder och konfettikanon är syntetiska (Web Audio).
+- Versionen visas längst ned på startsidan, i inloggningen och i Inställningar: `package.json`-versionen plus commit och datum för bygget. Höj `version` i `package.json` vid större ändringar.
+- Uppdatering: appen söker efter ny version vid start, när den kommer i förgrunden och var 30:e minut. Inställningar → Sök efter uppdatering gör det direkt. `public/_headers` gör att Cloudflare inte cachar `sw.js` och `index.html`.

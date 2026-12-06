@@ -5,6 +5,7 @@ import { computeStats, countOf, daysLeft, goalProgress, goalUnit, type DayMap } 
 import { setCount, setDay, toDayMap, useStore, useSyncInfo } from "../lib/store";
 import type { Habit } from "../lib/types";
 import { celebrate } from "../lib/celebrate";
+import { APP_BUILD, APP_VERSION } from "../lib/update";
 
 export function Icon({ name }: { name: "back" | "plus" | "gear" | "edit" }) {
   const d = {
@@ -105,4 +106,8 @@ export function DayControl({ habit, day, count, big }: { habit: Habit; day: stri
 
 export function HabitName({ habit }: { habit: Habit }) {
   return <>{habit.icon && <span aria-hidden="true">{habit.icon} </span>}{habit.name}</>;
+}
+
+export function VersionTag() {
+  return <div className="version" title={`Bygge ${APP_BUILD}`}>Dagräknare v{APP_VERSION} · {APP_BUILD}</div>;
 }
