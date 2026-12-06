@@ -11,6 +11,8 @@ export interface Habit {
   dailyTarget: number;
   /** Emoji som visas före namnet, eller tom sträng för ingen. */
   icon: string;
+  /** Kort valfri beskrivning (max 200 tecken). */
+  description: string;
   /** Timme då dygnet byter (0–6). 3 betyder att 00:00–02:59 räknas som gårdagen. */
   rolloverHour: number;
   archived: boolean;

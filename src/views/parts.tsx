@@ -77,7 +77,18 @@ export function DayControl({ habit, day, count, big }: { habit: Habit; day: stri
     );
   }
   const done = count >= target;
+  const pct = Math.min(100, Math.round((count / target) * 100));
   return (
+    <div>
+      {target <= 12
+        ? <div className="ticks" role="group" aria-label="Antal idag">
+            {Array.from({ length: target }, (_, i) => (
+              <button key={i} type="button" aria-label={`Sätt till ${i + 1}`} aria-pressed={i < count}
+                style={i < count ? { background: habit.color, borderColor: habit.color } : undefined}
+                onClick={() => setCount(habit.id, day, i + 1 === count ? i : i + 1)} />
+            ))}
+          </div>
+        : <Bar pct={pct} color={habit.color} />}
     <div className="counter">
       <button type="button" className="btn ghost" aria-label="Ta bort en gång" disabled={count <= 0}
         onClick={() => setCount(habit.id, day, count - 1)}>−</button>
@@ -85,6 +96,7 @@ export function DayControl({ habit, day, count, big }: { habit: Habit; day: stri
         onClick={() => setCount(habit.id, day, count + 1)}>
         {done ? "✓ " : "+1  "}<span className="num">{count}/{target}</span>{done ? " klart idag" : " idag"}
       </button>
+    </div>
     </div>
   );
 }

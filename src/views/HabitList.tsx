@@ -13,6 +13,7 @@ function HabitCard({ habit }: { habit: Habit }) {
           <span className="name"><HabitName habit={habit} /></span>
           <span className="sub">mål {habit.goal}</span>
         </div>
+        {habit.description && <div className="habit-desc">{habit.description}</div>}
         <div>
           <div className="big num" style={{ color: habit.color }}>{progress}</div>
           <div className="unit">{unit}</div>

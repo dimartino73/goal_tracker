@@ -130,5 +130,9 @@ await nekas("dagsmål 0 avvisas", () => up(A, [habit("44444444-4444-4444-4444-44
 await tillåts("dagpost med antal", () => upd(A, [{ habit_id: H2, day: "2026-10-01", status: "none", count: 3, updated_at: T("12:00:00") }]));
 ok("antal sparas", (await as(A, `select count from habit_days where habit_id = $1 and day = '2026-10-01'`, [H2])).rows[0].count === 3);
 
+await tillåts("vana med beskrivning", () => up(A, [habit(H2, { description: "Ett glas till varje måltid", updated_at: T("13:00:00") })]));
+ok("beskrivning sparas", (await as(A, `select description from habits where id = $1`, [H2])).rows[0].description === "Ett glas till varje måltid");
+await nekas("för lång beskrivning avvisas", () => up(A, [habit("55555555-5555-5555-5555-555555555555", { description: "x".repeat(201) })]));
+
 console.log(`\n${pass} OK, ${fail} misslyckade`);
 process.exit(fail ? 1 : 0);

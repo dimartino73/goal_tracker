@@ -10,6 +10,9 @@ const ROLLOVER = [
   [0, "Midnatt (standard)"], [1, "01:00"], [2, "02:00"], [3, "03:00"], [4, "04:00"], [5, "05:00"], [6, "06:00"],
 ] as const;
 
+const GOAL_SUGGESTIONS = [[7, "en vecka"], [30, "en månad"], [66, "vanebildning"], [100, "hundra"], [365, "ett år"]] as const;
+const DAILY_SUGGESTIONS = [[1, "en gång"], [2, "morgon + kväll"], [3, "måltider"], [8, "glas vatten"]] as const;
+
 export default function HabitForm({ id }: { id?: string }) {
   const existing = useStore().habits[id ?? ""];
   const editing = Boolean(id && existing);
@@ -21,6 +24,7 @@ export default function HabitForm({ id }: { id?: string }) {
   const [color, setColor] = useState(existing?.color ?? HABIT_COLORS[0]);
   const [dailyTarget, setDailyTarget] = useState(String(existing?.dailyTarget ?? 1));
   const [icon, setIcon] = useState(existing?.icon ?? "");
+  const [description, setDescription] = useState(existing?.description ?? "");
   const [rolloverHour, setRolloverHour] = useState(existing?.rolloverHour ?? 0);
   const [error, setError] = useState("");
 
@@ -33,10 +37,15 @@ export default function HabitForm({ id }: { id?: string }) {
     if (!Number.isInteger(dt) || dt < 1 || dt > 100) return setError("Antal gånger per dag ska vara ett heltal mellan 1 och 100.");
     if (!startDate) return setError("Välj ett startdatum.");
     if (startDate > todayFor(rolloverHour)) return setError("Startdatumet kan inte ligga i framtiden.");
-    const input = { name: name.trim().slice(0, 60), startDate, goal: g, goalMode, color, rolloverHour, dailyTarget: dt, icon };
+    const input = { name: name.trim().slice(0, 60), startDate, goal: g, goalMode, color, rolloverHour, dailyTarget: dt, icon, description: description.trim().slice(0, 200) };
     if (editing && id) { updateHabit(id, input); go(`/h/${id}`); }
     else go(`/h/${addHabit(input)}`);
   }
+
+  const gN = Number(goal), dN = Number(dailyTarget);
+  const summary = Number.isInteger(gN) && gN > 0 && Number.isInteger(dN) && dN > 0
+    ? `Sammanfattning: ${dN === 1 ? "klara dagen" : `${dN} gånger per dag för att klara dagen`}, ${goalMode === "streak" ? `${gN} dagar i rad` : `${gN} klarade dagar totalt`}.`
+    : "";
 
   function archive() {
     if (!id || !existing) return;
@@ -60,33 +69,50 @@ export default function HabitForm({ id }: { id?: string }) {
           <input id="name" type="text" maxLength={60} placeholder="t.ex. Alkoholfri" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!editing} />
         </div>
         <div className="field">
+          <label htmlFor="desc">Beskrivning (valfri)</label>
+          <textarea id="desc" rows={2} maxLength={200} placeholder="t.ex. Inga drinkar, inte ens på fest" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <span className="hint">{description.length}/200 · Visas under namnet. Bra för att minnas vad som räknas som klarat.</span>
+        </div>
+        <div className="field">
           <label htmlFor="start">Startdatum</label>
           <input id="start" type="date" max={todayFor(rolloverHour)} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           <span className="hint">Dagar före startdatumet räknas inte. Du kan börja i förrgår och fylla i bakåt.</span>
         </div>
         <div className="field">
-          <label htmlFor="goal">Mål (antal dagar)</label>
-          <input id="goal" type="number" inputMode="numeric" min={1} max={10000} value={goal} onChange={(e) => setGoal(e.target.value)} />
-        </div>
-        <div className="field">
-          <span className="lbl" id="mode-lbl">Målet räknas som</span>
+          <span className="lbl" id="mode-lbl">1. Vad ska räknas?</span>
           <div className="seg" role="group" aria-labelledby="mode-lbl">
             <button type="button" aria-pressed={goalMode === "streak"} onClick={() => setGoalMode("streak")}>Dagar i rad</button>
             <button type="button" aria-pressed={goalMode === "total"} onClick={() => setGoalMode("total")}>Totalt antal</button>
           </div>
           <span className="hint">
             {goalMode === "streak"
-              ? "Ett avbrott nollar räknaren. Längsta streak och totalt antal sparas ändå."
-              : "Räknaren tål avbrott och visar hur många dagar du klarat sammanlagt."}
+              ? "Passar vanor du vill bryta eller bygga utan uppehåll (alkoholfri, rökfri). Ett avbrott nollar räknaren; längsta streak och totalt antal sparas ändå."
+              : "Passar vanor som får ha luckor (träning, läsning). Räknaren tål avbrott och visar hur många dagar du klarat sammanlagt."}
           </span>
         </div>
         <div className="field">
-          <label htmlFor="daily">Antal gånger per dag</label>
+          <label htmlFor="goal">2. Mål: hur många dagar?</label>
+          <input id="goal" type="number" inputMode="numeric" min={1} max={10000} value={goal} onChange={(e) => setGoal(e.target.value)} />
+          <div className="chips" role="group" aria-label="Förslag på mål">
+            {GOAL_SUGGESTIONS.map(([n, label]) => (
+              <button key={n} type="button" aria-pressed={goal === String(n)} onClick={() => setGoal(String(n))}>{n} <small>{label}</small></button>
+            ))}
+          </div>
+          <span className="hint">Tips: välj ett första mål du tror du klarar, och höj det när du nått det.</span>
+        </div>
+        <div className="field">
+          <label htmlFor="daily">3. Hur många gånger per dag?</label>
           <input id="daily" type="number" inputMode="numeric" min={1} max={100} value={dailyTarget} onChange={(e) => setDailyTarget(e.target.value)} />
+          <div className="chips" role="group" aria-label="Förslag på antal per dag">
+            {DAILY_SUGGESTIONS.map(([n, label]) => (
+              <button key={n} type="button" aria-pressed={dailyTarget === String(n)} onClick={() => setDailyTarget(String(n))}>{n} <small>{label}</small></button>
+            ))}
+          </div>
           <span className="hint">
             1 = en knapp per dag. Över 1 får du en räknare, och dagen räknas som klarad först när du nått antalet. Ändringen gäller nya registreringar; redan klarade dagar förblir klarade.
           </span>
         </div>
+        <div className="summary" aria-live="polite">{summary}</div>
         <div className="field">
           <span className="lbl" id="icon-lbl">Ikon</span>
           <div className="icons" role="group" aria-labelledby="icon-lbl">

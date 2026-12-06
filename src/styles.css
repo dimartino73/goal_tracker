@@ -158,3 +158,14 @@ ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column;
 .icons button { min-width: 44px; height: 44px; padding: 0 10px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface-2); font-size: 22px; }
 .icons button:first-child { font-size: 14px; color: var(--muted); }
 .icons button[aria-pressed="true"] { border-color: var(--ink); background: var(--surface); }
+
+.field textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--line, #ddd); border-radius: 10px; background: transparent; color: inherit; resize: vertical; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line, #ddd); background: transparent; color: inherit; cursor: pointer; }
+.chips button small { color: var(--muted); font-size: 11px; }
+.chips button[aria-pressed="true"] { border-color: currentColor; font-weight: 600; }
+.summary { font-size: 13px; padding: 10px 12px; border-radius: 10px; background: rgba(127,127,127,.12); }
+.habit-desc { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.ticks { display: flex; gap: 6px; margin-bottom: 8px; }
+.ticks button { flex: 1; height: 14px; max-width: 48px; border-radius: 6px; border: 1.5px solid rgba(127,127,127,.5); background: transparent; padding: 0; cursor: pointer; }
+.counter { margin-top: 0; }

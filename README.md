@@ -23,6 +23,7 @@ Rekommendation: ett **eget Supabase-projekt**, så att kvoten (egress, lagring) 
 
 1. Supabase → SQL Editor → klistra in och kör `supabase/migrations/20261014090000_habits.sql`. Filen går att köra om utan skada.
    Kör därefter `supabase/migrations/20261202090000_daily_target_icon.sql` (dagligt antal gånger och ikon per vana). Även den går att köra om.
+   Kör sist `supabase/migrations/20261204090000_description.sql` (kort beskrivning per vana). Går också att köra om.
 2. Authentication → URL Configuration: lägg in appens adress som **Site URL** och under **Redirect URLs** (`https://<din-adress>/**` och `http://localhost:8081/**`).
 3. Vill du stänga för andra: Authentication → Sign In / Providers → stäng av "Allow new users to sign up" när du själv har skapat ditt konto.
 

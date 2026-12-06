@@ -45,7 +45,7 @@ export function initStore(uid: string) {
     const raw = localStorage.getItem(KEY(uid));
     if (raw) loaded = { ...emptyState(), ...JSON.parse(raw) };
     // Vanor sparade före dagsmål och ikon fanns saknar fälten.
-    for (const h of Object.values(loaded.habits)) { h.dailyTarget ??= 1; h.icon ??= ""; }
+    for (const h of Object.values(loaded.habits)) { h.dailyTarget ??= 1; h.icon ??= ""; h.description ??= ""; }
   } catch { /* trasig cache: börja om, servern fyller på */ }
   state = loaded;
   emit();
@@ -79,7 +79,7 @@ export function toDayMap(recs: Record<string, DayRec> | undefined): DayMap {
 const now = () => new Date().toISOString();
 const addDirty = (list: string[], key: string) => (list.includes(key) ? list : [...list, key]);
 
-export type HabitInput = Pick<Habit, "name" | "startDate" | "goal" | "goalMode" | "color" | "rolloverHour" | "dailyTarget" | "icon">;
+export type HabitInput = Pick<Habit, "name" | "startDate" | "goal" | "goalMode" | "color" | "rolloverHour" | "dailyTarget" | "icon" | "description">;
 
 export function addHabit(input: HabitInput): string {
   const id = crypto.randomUUID();
@@ -166,7 +166,7 @@ export async function sync() {
 function habitRow(h: Habit) {
   return {
     id: h.id, name: h.name, start_date: h.startDate, goal: h.goal, goal_mode: h.goalMode, color: h.color,
-    rollover_hour: h.rolloverHour, archived: h.archived, daily_target: h.dailyTarget, icon: h.icon, created_at: h.createdAt, updated_at: h.updatedAt,
+    rollover_hour: h.rolloverHour, archived: h.archived, daily_target: h.dailyTarget, icon: h.icon, description: h.description, created_at: h.createdAt, updated_at: h.updatedAt,
   };
 }
 
@@ -248,7 +248,7 @@ async function pull() {
     if (local && ts(local.updatedAt) > ts(r.updated_at)) continue;
     habits[r.id] = {
       id: r.id, name: r.name, startDate: r.start_date, goal: r.goal, goalMode: r.goal_mode, color: r.color,
-      rolloverHour: r.rollover_hour, archived: r.archived, dailyTarget: r.daily_target ?? 1, icon: r.icon ?? "", createdAt: r.created_at, updatedAt: r.updated_at,
+      rolloverHour: r.rollover_hour, archived: r.archived, dailyTarget: r.daily_target ?? 1, icon: r.icon ?? "", description: r.description ?? "", createdAt: r.created_at, updatedAt: r.updated_at,
     };
   }
 
