@@ -9,6 +9,8 @@ export interface Habit {
   color: string;
   /** Antal gånger per dag som krävs för att dagen ska räknas som klarad (1–100). */
   dailyTarget: number;
+  /** Antal klarade dagar per vecka (måndag–söndag, 1–7). 7 = varje dag. */
+  weeklyTarget: number;
   /** Emoji som visas före namnet, eller tom sträng för ingen. */
   icon: string;
   /** Kort valfri beskrivning (max 200 tecken). */

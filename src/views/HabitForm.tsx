@@ -12,6 +12,7 @@ const ROLLOVER = [
 
 const GOAL_SUGGESTIONS = [[7, "en vecka"], [30, "en månad"], [66, "vanebildning"], [100, "hundra"], [365, "ett år"]] as const;
 const DAILY_SUGGESTIONS = [[1, "en gång"], [2, "morgon + kväll"], [3, "måltider"], [8, "glas vatten"]] as const;
+const WEEKLY_SUGGESTIONS = [[7, "varje dag"], [5, "vardagar"], [3, "tre pass"], [1, "en gång"]] as const;
 
 export default function HabitForm({ id }: { id?: string }) {
   const existing = useStore().habits[id ?? ""];
@@ -23,6 +24,7 @@ export default function HabitForm({ id }: { id?: string }) {
   const [goalMode, setGoalMode] = useState<GoalMode>(existing?.goalMode ?? "streak");
   const [color, setColor] = useState(existing?.color ?? HABIT_COLORS[0]);
   const [dailyTarget, setDailyTarget] = useState(String(existing?.dailyTarget ?? 1));
+  const [weeklyTarget, setWeeklyTarget] = useState(String(existing?.weeklyTarget ?? 7));
   const [icon, setIcon] = useState(existing?.icon ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [rolloverHour, setRolloverHour] = useState(existing?.rolloverHour ?? 0);
@@ -35,16 +37,18 @@ export default function HabitForm({ id }: { id?: string }) {
     if (!Number.isInteger(g) || g < 1 || g > 10000) return setError("Målet ska vara ett heltal mellan 1 och 10 000 dagar.");
     const dt = Number(dailyTarget);
     if (!Number.isInteger(dt) || dt < 1 || dt > 100) return setError("Antal gånger per dag ska vara ett heltal mellan 1 och 100.");
+    const wt = Number(weeklyTarget);
+    if (!Number.isInteger(wt) || wt < 1 || wt > 7) return setError("Antal dagar per vecka ska vara ett heltal mellan 1 och 7.");
     if (!startDate) return setError("Välj ett startdatum.");
     if (startDate > todayFor(rolloverHour)) return setError("Startdatumet kan inte ligga i framtiden.");
-    const input = { name: name.trim().slice(0, 60), startDate, goal: g, goalMode, color, rolloverHour, dailyTarget: dt, icon, description: description.trim().slice(0, 200) };
+    const input = { name: name.trim().slice(0, 60), startDate, goal: g, goalMode, color, rolloverHour, dailyTarget: dt, weeklyTarget: wt, icon, description: description.trim().slice(0, 200) };
     if (editing && id) { updateHabit(id, input); go(`/h/${id}`); }
     else go(`/h/${addHabit(input)}`);
   }
 
-  const gN = Number(goal), dN = Number(dailyTarget);
-  const summary = Number.isInteger(gN) && gN > 0 && Number.isInteger(dN) && dN > 0
-    ? `Sammanfattning: ${dN === 1 ? "klara dagen" : `${dN} gånger per dag för att klara dagen`}, ${goalMode === "streak" ? `${gN} dagar i rad` : `${gN} klarade dagar totalt`}.`
+  const gN = Number(goal), dN = Number(dailyTarget), wN = Number(weeklyTarget);
+  const summary = Number.isInteger(gN) && gN > 0 && Number.isInteger(dN) && dN > 0 && Number.isInteger(wN) && wN >= 1 && wN <= 7
+    ? `Sammanfattning: ${dN === 1 ? "klara dagen" : `${dN} gånger per dag för att klara dagen`}, ${wN === 7 ? "varje dag" : `${wN} ${wN === 1 ? "dag" : "dagar"} per vecka`}, ${goalMode === "streak" ? `${gN} dagar i rad` : `${gN} klarade dagar totalt`}.`
     : "";
 
   function archive() {
@@ -110,6 +114,18 @@ export default function HabitForm({ id }: { id?: string }) {
           </div>
           <span className="hint">
             1 = en knapp per dag. Över 1 får du en räknare, och dagen räknas som klarad först när du nått antalet. Ändringen gäller nya registreringar; redan klarade dagar förblir klarade.
+          </span>
+        </div>
+        <div className="field">
+          <label htmlFor="weekly">4. Hur många dagar per vecka?</label>
+          <input id="weekly" type="number" inputMode="numeric" min={1} max={7} value={weeklyTarget} onChange={(e) => setWeeklyTarget(e.target.value)} />
+          <div className="chips" role="group" aria-label="Förslag på dagar per vecka">
+            {WEEKLY_SUGGESTIONS.map(([n, label]) => (
+              <button key={n} type="button" aria-pressed={weeklyTarget === String(n)} onClick={() => setWeeklyTarget(String(n))}>{n} <small>{label}</small></button>
+            ))}
+          </div>
+          <span className="hint">
+            7 = varje dag (som förut). Under 7 får du vilodagar: en dag utan bock bryter inte streaken så länge veckans mål (måndag–söndag) går att nå. Missar du så många dagar att det inte längre går bryts den, och resten av veckan räknas bara i totalen. Ändringen räknas om över hela historiken.
           </span>
         </div>
         <div className="summary" aria-live="polite">{summary}</div>
