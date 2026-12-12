@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { addDays } from "../lib/dates";
 import { useToday, useOnline } from "../lib/hooks";
-import { computeStats, countOf, daysLeft, goalProgress, goalUnit, type DayMap } from "../lib/stats";
+import { computeStats, countOf, daysLeft, goalProgress, goalUnit, weekProgress, type DayMap } from "../lib/stats";
 import { setCount, setDay, toDayMap, useStore, useSyncInfo } from "../lib/store";
 import type { Habit } from "../lib/types";
 import { celebrate } from "../lib/celebrate";
@@ -22,11 +22,15 @@ export function useHabitStats(habit: Habit) {
   const today = useToday(habit.rolloverHour);
   const recs = store.days[habit.id];
   const days: DayMap = useMemo(() => toDayMap(recs), [recs]);
-  const stats = useMemo(() => computeStats(days, habit.startDate, today), [days, habit.startDate, today]);
+  const stats = useMemo(() => computeStats(days, habit.startDate, today, habit.weeklyTarget), [days, habit.startDate, today, habit.weeklyTarget]);
   const progress = goalProgress(stats, habit.goalMode);
   const count = countOf(recs?.[today], habit.dailyTarget);
+  const week = useMemo(
+    () => (habit.weeklyTarget < 7 ? weekProgress(days, habit.startDate, today, habit.weeklyTarget) : null),
+    [days, habit.startDate, today, habit.weeklyTarget],
+  );
   return {
-    today, days, stats, progress, count,
+    today, days, stats, progress, count, week,
     left: daysLeft(progress, habit.goal),
     pct: Math.min(100, (progress / habit.goal) * 100),
     unit: goalUnit(habit.goalMode),

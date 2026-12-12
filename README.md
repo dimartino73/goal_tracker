@@ -24,6 +24,7 @@ Rekommendation: ett **eget Supabase-projekt**, så att kvoten (egress, lagring) 
 1. Supabase → SQL Editor → klistra in och kör `supabase/migrations/20261014090000_habits.sql`. Filen går att köra om utan skada.
    Kör därefter `supabase/migrations/20261202090000_daily_target_icon.sql` (dagligt antal gånger och ikon per vana). Även den går att köra om.
    Kör sist `supabase/migrations/20261204090000_description.sql` (kort beskrivning per vana). Går också att köra om.
+   Kör därefter `supabase/migrations/20261211090000_weekly_target.sql` (veckomål: dagar per vecka). Går också att köra om. Widgeten behöver den för att räkna streaken likadant som appen.
 2. Authentication → URL Configuration: lägg in appens adress som **Site URL** och under **Redirect URLs** (`https://<din-adress>/**` och `http://localhost:8081/**`).
 3. Vill du stänga för andra: Authentication → Sign In / Providers → stäng av "Allow new users to sign up" när du själv har skapat ditt konto.
 
@@ -64,6 +65,8 @@ Storlekar: liten, medel, stor (upp till fyra vanor) samt låsskärmens cirkel, r
 **Allt räknas ur dagposterna** (`src/lib/stats.ts`): streak, längsta, totalt, avbrott och månadssiffror. Inget av det lagras. Rättar du en dag bakåt räknas hela historiken om, och kalendern visar vad som hände ("Dagar i rad: 18 → 25 (två perioder slogs ihop)").
 
 **Tre lägen per dag:** klarad, missad och ej angiven. Båda de två sista bryter streaken. Skillnaden är att "ej angiven" visas annorlunda, så du ser vilka dagar du kan ha glömt.
+
+**Veckomål.** Per vana väljer du hur många dagar per vecka (måndag–söndag, 1–7) som ska klaras. 7 är som förut: varje dag som inte är klarad bryter streaken. Under 7 finns det vilodagar. Streaken bryts först den första dag då veckans mål inte längre går att nå (klarade dagar + dagar kvar av veckan < målet). Resten av den veckan räknas bara i "totalt", och en ny vecka börjar på måndag. En första vecka som börjar mitt i veckan får ett sänkt mål (högst så många dagar som finns kvar). "Dagar i rad" betyder med veckomål klarade dagar utan avbrott, inte kalenderdagar i följd, och beräknat måldatum räknar om med veckomålet. Dagsmålet ("gånger per dag") avgör fortfarande vad som är en klarad dag.
 
 **En oregistrerad idag bryter inte streaken.** Dagen är inte slut. Markerar du idag som missad är streaken noll.
 

@@ -134,5 +134,16 @@ await tillåts("vana med beskrivning", () => up(A, [habit(H2, { description: "Et
 ok("beskrivning sparas", (await as(A, `select description from habits where id = $1`, [H2])).rows[0].description === "Ett glas till varje måltid");
 await nekas("för lång beskrivning avvisas", () => up(A, [habit("55555555-5555-5555-5555-555555555555", { description: "x".repeat(201) })]));
 
+console.log("\n── Veckomål ──");
+await tillåts("vana med veckomål 3", () => up(A, [habit(H2, { weekly_target: 3, updated_at: T("14:00:00") })]));
+ok("veckomål sparas", (await as(A, `select weekly_target from habits where id = $1`, [H2])).rows[0].weekly_target === 3);
+await tillåts("gammal klient utan veckomål får default 7", () => up(A, [habit("66666666-6666-6666-6666-666666666666")]));
+ok("default veckomål 7", (await as(A, `select weekly_target from habits where id = '66666666-6666-6666-6666-666666666666'`)).rows[0].weekly_target === 7);
+await nekas("veckomål 0 avvisas", () => up(A, [habit("77777777-7777-7777-7777-777777777777", { weekly_target: 0 })]));
+await nekas("veckomål 8 avvisas", () => up(A, [habit("88888888-8888-8888-8888-888888888888", { weekly_target: 8 })]));
+await tillåts("vana med veckomål för widgeten", () => up(A, [habit(H1, { archived: false, weekly_target: 5, updated_at: T("15:00:00") })]));
+const wW = (await as(null, `select public.habit_widget($1) as d`, [nyTok], "anon")).rows[0].d;
+ok("widgeten får veckomålet", wW.habits.some((h) => h.weeklyTarget === 5));
+
 console.log(`\n${pass} OK, ${fail} misslyckade`);
 process.exit(fail ? 1 : 0);
