@@ -4,6 +4,7 @@ import { go } from "../lib/hooks";
 import { todayFor } from "../lib/dates";
 import { HABIT_COLORS, HABIT_ICONS } from "../lib/types";
 import type { GoalMode } from "../lib/stats";
+import { DEFAULT_TIMER, fmtClock, fmtDuration, TIMER_LIMITS, TIMER_PRESETS, timerError, totalSeconds, type TimerConfig } from "../lib/timer";
 import { Icon } from "./parts";
 
 const ROLLOVER = [
@@ -28,7 +29,17 @@ export default function HabitForm({ id }: { id?: string }) {
   const [icon, setIcon] = useState(existing?.icon ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [rolloverHour, setRolloverHour] = useState(existing?.rolloverHour ?? 0);
+  const [timerOn, setTimerOn] = useState(Boolean(existing?.timer));
+  const initT = existing?.timer ?? DEFAULT_TIMER;
+  const [tWork, setTWork] = useState(String(initT.work));
+  const [tRest, setTRest] = useState(String(initT.rest));
+  const [tRounds, setTRounds] = useState(String(initT.rounds));
+  const [tPrep, setTPrep] = useState(String(initT.prep));
   const [error, setError] = useState("");
+
+  const timerDraft: TimerConfig = { work: Number(tWork), rest: Number(tRest), rounds: Number(tRounds), prep: Number(tPrep) };
+  const timerErr = timerOn ? timerError(timerDraft) : "";
+  function applyPreset(c: TimerConfig) { setTWork(String(c.work)); setTRest(String(c.rest)); setTRounds(String(c.rounds)); setTPrep(String(c.prep)); }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -41,7 +52,9 @@ export default function HabitForm({ id }: { id?: string }) {
     if (!Number.isInteger(wt) || wt < 1 || wt > 7) return setError("Antal dagar per vecka ska vara ett heltal mellan 1 och 7.");
     if (!startDate) return setError("Välj ett startdatum.");
     if (startDate > todayFor(rolloverHour)) return setError("Startdatumet kan inte ligga i framtiden.");
-    const input = { name: name.trim().slice(0, 60), startDate, goal: g, goalMode, color, rolloverHour, dailyTarget: dt, weeklyTarget: wt, icon, description: description.trim().slice(0, 200) };
+    if (timerErr) return setError(`Intervalltimer: ${timerErr}`);
+    const timer = timerOn ? timerDraft : null;
+    const input = { name: name.trim().slice(0, 60), startDate, goal: g, goalMode, color, rolloverHour, dailyTarget: dt, weeklyTarget: wt, icon, description: description.trim().slice(0, 200), timer };
     if (editing && id) { updateHabit(id, input); go(`/h/${id}`); }
     else go(`/h/${addHabit(input)}`);
   }
@@ -129,6 +142,42 @@ export default function HabitForm({ id }: { id?: string }) {
           </span>
         </div>
         <div className="summary" aria-live="polite">{summary}</div>
+        <div className="field">
+          <span className="lbl" id="timer-lbl">5. Intervalltimer (valfri)</span>
+          <div className="seg" role="group" aria-labelledby="timer-lbl">
+            <button type="button" aria-pressed={!timerOn} onClick={() => setTimerOn(false)}>Av</button>
+            <button type="button" aria-pressed={timerOn} onClick={() => setTimerOn(true)}>På</button>
+          </div>
+          <span className="hint">
+            För träning i pass: arbete och vila i ett antal varv, med ljud vid varje byte. Timern startas från vanans Idag-sida och registrerar inte dagen; det gör du själv när passet räknas.
+          </span>
+        </div>
+        {timerOn && (
+          <div className="timer-form">
+            <div className="chips" role="group" aria-label="Förslag på intervaller">
+              {TIMER_PRESETS.map(([label, c]) => (
+                <button key={label} type="button" aria-pressed={Number(tWork) === c.work && Number(tRest) === c.rest && Number(tRounds) === c.rounds} onClick={() => applyPreset(c)}>{label}</button>
+              ))}
+            </div>
+            <div className="timer-grid">
+              {([
+                ["t-work", "Arbete (sek)", tWork, setTWork, TIMER_LIMITS.work],
+                ["t-rest", "Vila (sek)", tRest, setTRest, TIMER_LIMITS.rest],
+                ["t-rounds", "Varv", tRounds, setTRounds, TIMER_LIMITS.rounds],
+                ["t-prep", "Nedräkning (sek)", tPrep, setTPrep, TIMER_LIMITS.prep],
+              ] as const).map(([fid, label, val, set, [lo, hi]]) => (
+                <div className="field" key={fid}>
+                  <label htmlFor={fid}>{label}</label>
+                  <input id={fid} type="number" inputMode="numeric" min={lo} max={hi} value={val} onChange={(e) => set(e.target.value)} />
+                  {fid !== "t-rounds" && Number(val) >= 60 && Number.isInteger(Number(val)) && <span className="hint">= {fmtClock(Number(val))}</span>}
+                </div>
+              ))}
+            </div>
+            <div className="summary" aria-live="polite">
+              {timerErr || `Ungefärlig totaltid: ${fmtDuration(totalSeconds(timerDraft))}${timerDraft.prep ? ` (varav ${timerDraft.prep} s nedräkning)` : ""}. Ingen vila efter sista varvet.`}
+            </div>
+          </div>
+        )}
         <div className="field">
           <span className="lbl" id="icon-lbl">Ikon</span>
           <div className="icons" role="group" aria-labelledby="icon-lbl">

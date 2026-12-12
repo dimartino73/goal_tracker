@@ -139,6 +139,42 @@ export function confetti(colors: string[]) {
   })(start);
 }
 
+function audio(): AudioContext {
+  ctx ??= new AudioContext();
+  if (ctx.state === "suspended") void ctx.resume();
+  return ctx;
+}
+
+/**
+ * Låser upp ljudet. iOS tillåter bara Web Audio som startats i ett tryck, så
+ * intervalltimern anropar den här från Start-knappen; senare signaler (som
+ * spelas från en timer, inte ett tryck) fungerar sedan.
+ */
+export function unlockAudio() {
+  try {
+    const c = audio();
+    const src = c.createBufferSource(); src.buffer = c.createBuffer(1, 1, c.sampleRate);
+    src.connect(c.destination); src.start();
+  } catch { /* ljud ej tillgängligt */ }
+}
+
+export type Cue = "tick" | "work" | "rest" | "done";
+
+/**
+ * Korta, tydliga signaler för intervalltimern. De spelas alltid, oberoende av
+ * firandeljudet i Inställningar: utan dem går det inte att träna utan att titta.
+ */
+export function playCue(cue: Cue) {
+  try {
+    const c = audio();
+    const beep = (f: number, at: number, len: number, vol = 0.6) => tone(c, f, at, len, { type: "square", vol, lp: 3500 });
+    if (cue === "tick") beep(880, 0, 0.12, 0.35);
+    else if (cue === "work") { beep(1320, 0, 0.18); beep(1320, 0.22, 0.45); }    // två höga: kör!
+    else if (cue === "rest") { beep(660, 0, 0.25); beep(440, 0.3, 0.5); }         // fallande: vila
+    else { [C5, E5, G5, C6].forEach((f, i) => tone(c, f, i * 0.14, i === 3 ? 1.1 : 0.3, { vol: 0.7, harm: 1, lp: 4000 })); }
+  } catch { /* ljud ej tillgängligt */ }
+}
+
 /** Anropas när en dag precis blev klarad. */
 export function celebrate(color: string) {
   const p = getPrefs();

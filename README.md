@@ -25,6 +25,7 @@ Rekommendation: ett **eget Supabase-projekt**, så att kvoten (egress, lagring) 
    Kör därefter `supabase/migrations/20261202090000_daily_target_icon.sql` (dagligt antal gånger och ikon per vana). Även den går att köra om.
    Kör sist `supabase/migrations/20261204090000_description.sql` (kort beskrivning per vana). Går också att köra om.
    Kör därefter `supabase/migrations/20261211090000_weekly_target.sql` (veckomål: dagar per vecka). Går också att köra om. Widgeten behöver den för att räkna streaken likadant som appen.
+   Kör sist `supabase/migrations/20261212090000_interval_timer.sql` (valfri intervalltimer per vana). Går också att köra om. Utan den fungerar timern bara på enheten där den ställdes in.
 2. Authentication → URL Configuration: lägg in appens adress som **Site URL** och under **Redirect URLs** (`https://<din-adress>/**` och `http://localhost:8081/**`).
 3. Vill du stänga för andra: Authentication → Sign In / Providers → stäng av "Allow new users to sign up" när du själv har skapat ditt konto.
 
@@ -72,6 +73,8 @@ Storlekar: liten, medel, stor (upp till fyra vanor) samt låsskärmens cirkel, r
 
 **Dygnsgräns.** Per vana kan du välja att dygnet byter klockan 01–06 i stället för midnatt, så en registrering efter midnatt hamnar på rätt dag. Widgeten använder samma inställning.
 
+**Intervalltimer (valfri).** Per vana kan du slå på en timer för träning i pass: arbete, vila, antal varv och nedräkning före start (sekunder). Formuläret visar ungefärlig totaltid (nedräkning + varv × arbete + vila mellan varven, ingen vila efter sista varvet). Timern startas från vanans Idag-sida och ger ljud vid varje byte (två höga pip = arbete, fallande pip = vila, tre korta pip sista sekunderna, slutsignal). Ljuden är fasta och oberoende av firandeljudet i Inställningar. **Timern registrerar aldrig dagen**: när passet är klart bockar du av själv. Inställningen synkas (kolumnen `habits.timer`, jsonb); själva passet lever bara i minnet på enheten, och laddas sidan om försvinner det. Tiden räknas ur tidsstämplar, så den visar rätt efter att appen legat i bakgrunden, men ljud som skulle ha spelats under tiden spelas inte i efterhand. Medan passet går ber appen om att skärmen hålls tänd (Wake Lock). Äldre klienter utan stödet (gammal PWA-cache, Mac-appen) skriver inte över timern: servern sätter den bara när fältet skickas med.
+
 **Arkivera, inte radera.** En vana arkiveras (döljs, historiken sparas) och kan återställas. Permanent radering finns inte, eftersom en raderad rad inte når andra enheter i en synk som bygger på ändringstid.
 
 ### Widgetens åtkomst
@@ -89,4 +92,5 @@ Widgeten kan inte bocka av en dag. Scriptable saknar knappar i widgets, och ett 
 - Widgeten är **ej provkörd på en riktig iPhone**. Den är skriven mot Scriptables dokumenterade API och logiken är testad i Node, men själva ritandet (storlekar, marginaler, låsskärmen) behöver ses på en enhet och kan behöva justeras.
 - Widgeten uppdateras när iOS bestämmer (cirka var 30:e minut som mest). Appen kan inte tvinga fram en uppdatering.
 - Ingen realtid mellan enheter: synk sker vid start, när appen kommer i förgrunden, när nätet återkommer och efter varje ändring.
+- Intervalltimern är **ej provkörd på en riktig iPhone**. På iOS kan ljudet tystas av ringlägesknappen (tyst läge), signaler spelas inte medan skärmen är låst eller appen ligger i bakgrunden, och Wake Lock i hemskärmsappen kräver en nyare iOS. Vibration finns bara på Android.
 - Inloggning med e-post och lösenord. Ingen återställning av lösenord är inbyggd i appen; använd Supabase-dashboarden.

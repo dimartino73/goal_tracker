@@ -3,6 +3,8 @@ import { addDays, daysInMonth, leadingBlanks, monthKey, monthLabel, shiftMonth, 
 import { computeStats, countOf, describeChange, etaDays, goalProgress, statusForCount, type DayMap, type Status } from "../lib/stats";
 import { setCount, setDay, useStore } from "../lib/store";
 import type { Habit } from "../lib/types";
+import { useTimer } from "../lib/timer";
+import { TimerCard, TimerPill } from "./Timer";
 import { Bar, DayControl, HabitName, Icon, Strip, SyncBadge, useHabitStats } from "./parts";
 
 type Tab = "idag" | "kalender" | "statistik";
@@ -35,6 +37,7 @@ function HabitScreen({ habit, tab }: { habit: Habit; tab: Tab }) {
           <a key={t} href={`#/h/${habit.id}${t === "idag" ? "" : "/" + t}`} aria-current={tab === t ? "page" : undefined}>{label}</a>
         ))}
       </nav>
+      {tab !== "idag" && <TimerPill habit={habit} />}
       {tab === "idag" && <Today habit={habit} view={view} />}
       {tab === "kalender" && <Calendar habit={habit} view={view} />}
       {tab === "statistik" && <StatsTab habit={habit} view={view} />}
@@ -52,8 +55,11 @@ function etaText(habit: Habit, view: View): string {
 }
 
 function Today({ habit, view }: { habit: Habit; view: View }) {
+  // Ett pågående pass hamnar överst, så att klockan syns utan att scrolla.
+  const active = useTimer().run?.habitId === habit.id;
   return (
     <>
+      {active && <TimerCard habit={habit} />}
       <div className="card hero">
         <div>
           <div className="big num" style={{ color: habit.color }}>{view.progress}</div>
@@ -63,6 +69,7 @@ function Today({ habit, view }: { habit: Habit; view: View }) {
         <div className="sub"><b style={{ color: "var(--ink)" }}>{view.left === 0 ? "Målet nått" : `${view.left} dagar kvar`}</b> till {habit.goal} · {etaText(habit, view)}</div>
       </div>
       <DayControl habit={habit} day={view.today} count={view.count} big />
+      {!active && <TimerCard habit={habit} />}
       {view.week && (
         <div className="card">
           <div className="tickhead"><span>Den här veckan</span>

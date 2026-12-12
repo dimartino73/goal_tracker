@@ -174,3 +174,21 @@ ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column;
 .ticks button { transition: background .15s, transform .15s; }
 .ticks button[aria-pressed="true"] { transform: scaleY(1.15); }
 .legend i.p { background: transparent; border: 1.5px solid var(--part); }
+
+/* Intervalltimer */
+.timer-form { display: flex; flex-direction: column; gap: 10px; }
+.timer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.timer-run { display: flex; flex-direction: column; text-align: center; border-width: 2px; }
+.timer-run.work { border-color: var(--accent); }
+.timer-run.rest { border-color: var(--part); }
+.timer-phase { font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.timer-run.work .timer-phase { color: var(--accent); }
+.timer-run.rest .timer-phase { color: var(--part); }
+.timer-clock { font-size: clamp(72px, 26vw, 120px); font-weight: 800; line-height: 1; margin: 6px 0 10px; }
+.timer-seg { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.timer-seg > span { display: block; height: 100%; background: var(--muted); transition: width .2s linear; }
+.timer-run.work .timer-seg > span { background: var(--accent); }
+.timer-run.rest .timer-seg > span { background: var(--part); }
+.timer-run .tickhead { text-align: left; }
+.timer-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.timer-pill { display: block; text-align: center; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--ink); text-decoration: none; font-weight: 600; font-variant-numeric: tabular-nums; }
