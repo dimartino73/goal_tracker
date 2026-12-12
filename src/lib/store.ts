@@ -3,7 +3,7 @@ import { supabase } from "./supabase";
 import { emptyState, type DayRec, type Habit, type LocalState } from "./types";
 import { statusForCount, type DayMap, type Status } from "./stats";
 import { todayFor } from "./dates";
-import { sanitizeTimer } from "./timer";
+import { sanitizePlan } from "./timer";
 
 // Lokalt först. Skärmen läser alltid ur `state`, som ligger i localStorage, så
 // appen fungerar utan nät. Synken skickar det som ändrats och hämtar det som
@@ -45,8 +45,8 @@ export function initStore(uid: string) {
   try {
     const raw = localStorage.getItem(KEY(uid));
     if (raw) loaded = { ...emptyState(), ...JSON.parse(raw) };
-    // Vanor sparade före dagsmål, veckomål, ikon och timer fanns saknar fälten.
-    for (const h of Object.values(loaded.habits)) { h.dailyTarget ??= 1; h.weeklyTarget ??= 7; h.icon ??= ""; h.description ??= ""; h.timer = sanitizeTimer(h.timer); }
+    // Vanor sparade före dagsmål, veckomål, ikon och timerplan fanns saknar fälten.
+    for (const h of Object.values(loaded.habits)) { h.dailyTarget ??= 1; h.weeklyTarget ??= 7; h.icon ??= ""; h.description ??= ""; h.timerPlan = sanitizePlan(h.timerPlan); }
   } catch { /* trasig cache: börja om, servern fyller på */ }
   state = loaded;
   emit();
@@ -80,7 +80,7 @@ export function toDayMap(recs: Record<string, DayRec> | undefined): DayMap {
 const now = () => new Date().toISOString();
 const addDirty = (list: string[], key: string) => (list.includes(key) ? list : [...list, key]);
 
-export type HabitInput = Pick<Habit, "name" | "startDate" | "goal" | "goalMode" | "color" | "rolloverHour" | "dailyTarget" | "weeklyTarget" | "icon" | "description" | "timer">;
+export type HabitInput = Pick<Habit, "name" | "startDate" | "goal" | "goalMode" | "color" | "rolloverHour" | "dailyTarget" | "weeklyTarget" | "icon" | "description" | "timerPlan">;
 
 export function addHabit(input: HabitInput): string {
   const id = crypto.randomUUID();
@@ -167,7 +167,7 @@ export async function sync() {
 function habitRow(h: Habit) {
   return {
     id: h.id, name: h.name, start_date: h.startDate, goal: h.goal, goal_mode: h.goalMode, color: h.color,
-    rollover_hour: h.rolloverHour, archived: h.archived, daily_target: h.dailyTarget, weekly_target: h.weeklyTarget, icon: h.icon, description: h.description, timer: h.timer, created_at: h.createdAt, updated_at: h.updatedAt,
+    rollover_hour: h.rolloverHour, archived: h.archived, daily_target: h.dailyTarget, weekly_target: h.weeklyTarget, icon: h.icon, description: h.description, timer_plan: h.timerPlan, created_at: h.createdAt, updated_at: h.updatedAt,
   };
 }
 
@@ -251,7 +251,7 @@ async function pull() {
       id: r.id, name: r.name, startDate: r.start_date, goal: r.goal, goalMode: r.goal_mode, color: r.color,
       rolloverHour: r.rollover_hour, archived: r.archived, dailyTarget: r.daily_target ?? 1, weeklyTarget: r.weekly_target ?? 7, icon: r.icon ?? "", description: r.description ?? "",
       // Saknas kolumnen (migrationen inte körd än) behålls den lokala timern i stället för att nollas.
-      timer: "timer" in r ? sanitizeTimer(r.timer) : local?.timer ?? null, createdAt: r.created_at, updatedAt: r.updated_at,
+      timerPlan: "timer_plan" in r ? sanitizePlan(r.timer_plan) : local?.timerPlan ?? null, createdAt: r.created_at, updatedAt: r.updated_at,
     };
   }
 

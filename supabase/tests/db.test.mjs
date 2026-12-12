@@ -147,22 +147,25 @@ ok("widgeten får veckomålet", wW.habits.some((h) => h.weeklyTarget === 5));
 
 console.log("\n── Intervalltimer ──");
 const H9 = "99999999-9999-9999-9999-999999999999";
-const tim = { work: 20, rest: 10, rounds: 8, prep: 5 };
-const timerOf = async () => (await as(A, `select timer from habits where id = $1`, [H9])).rows[0].timer;
-await tillåts("ny vana med timer", () => up(A, [habit(H9, { timer: tim, updated_at: T("16:00:00") })]));
-{ const t = await timerOf(); ok("timern sparas", t.work === 20 && t.rest === 10 && t.rounds === 8 && t.prep === 5); }
-await tillåts("gammal klient utan timer-nyckel ändrar namnet", () => up(A, [habit(H9, { name: "Gammal klient", updated_at: T("16:05:00") })]));
+const tim = { warmup: 60, work: 20, rest: 10, rounds: 8, sets: 1, setRest: 0, cooldown: 60 };
+const timerOf = async () => (await as(A, `select timer_plan from habits where id = $1`, [H9])).rows[0].timer_plan;
+await tillåts("ny vana med timer", () => up(A, [habit(H9, { timer_plan: tim, updated_at: T("16:00:00") })]));
+{ const t = await timerOf(); ok("timern sparas", t.work === 20 && t.rest === 10 && t.rounds === 8 && t.warmup === 60); }
+await tillåts("gammal klient utan timer_plan-nyckel ändrar namnet", () => up(A, [habit(H9, { name: "Gammal klient", updated_at: T("16:05:00") })]));
 ok("gammal klient rör inte timern", (await timerOf())?.rounds === 8);
 ok("men namnet ändras", (await as(A, `select name from habits where id = $1`, [H9])).rows[0].name === "Gammal klient");
-await up(A, [habit(H9, { timer: { ...tim, rounds: 3 }, updated_at: T("16:01:00") })]);
+await up(A, [habit(H9, { timer_plan: { ...tim, rounds: 3 }, updated_at: T("16:01:00") })]);
 ok("äldre timerändring ignoreras", (await timerOf())?.rounds === 8);
-await up(A, [habit(H9, { timer: { ...tim, rounds: 4 }, updated_at: T("16:10:00") })]);
+await up(A, [habit(H9, { timer_plan: { ...tim, rounds: 4 }, updated_at: T("16:10:00") })]);
 ok("nyare timerändring vinner", (await timerOf())?.rounds === 4);
-await up(A, [habit(H9, { timer: null, updated_at: T("16:20:00") })]);
-ok("timer: null tar bort timern", (await timerOf()) === null);
-await nekas("timer som inte är ett objekt avvisas", () => up(A, [habit(H9, { timer: [1, 2], updated_at: T("16:30:00") })]));
-await up(B, [habit(H9, { timer: tim, updated_at: T("17:00:00") })]).catch(() => {});
+await up(A, [habit(H9, { timer_plan: null, updated_at: T("16:20:00") })]);
+ok("timer_plan: null tar bort timern", (await timerOf()) === null);
+await nekas("timer som inte är ett objekt avvisas", () => up(A, [habit(H9, { timer_plan: [1, 2], updated_at: T("16:30:00") })]));
+await up(B, [habit(H9, { timer_plan: tim, updated_at: T("17:00:00") })]).catch(() => {});
 ok("B kan inte sätta timer på A:s vana", (await timerOf()) === null);
+ok("timerplanen påverkar inte dagposterna", (await as(A, `select count(*)::int as n from habit_days where habit_id = $1`, [H9])).rows[0].n === 0);
+const wT = (await as(null, `select public.habit_widget($1) as d`, [nyTok], "anon")).rows[0].d;
+ok("widgeten får ingen timerplan", wT.habits.every((h) => !("timerPlan" in h) && !("timer_plan" in h)));
 
 console.log(`\n${pass} OK, ${fail} misslyckade`);
 process.exit(fail ? 1 : 0);

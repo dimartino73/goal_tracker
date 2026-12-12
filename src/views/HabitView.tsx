@@ -3,7 +3,7 @@ import { addDays, daysInMonth, leadingBlanks, monthKey, monthLabel, shiftMonth, 
 import { computeStats, countOf, describeChange, etaDays, goalProgress, statusForCount, type DayMap, type Status } from "../lib/stats";
 import { setCount, setDay, useStore } from "../lib/store";
 import type { Habit } from "../lib/types";
-import { useTimer } from "../lib/timer";
+import { useTimerRun } from "../lib/timerRun";
 import { TimerCard, TimerPill } from "./Timer";
 import { Bar, DayControl, HabitName, Icon, Strip, SyncBadge, useHabitStats } from "./parts";
 
@@ -56,7 +56,7 @@ function etaText(habit: Habit, view: View): string {
 
 function Today({ habit, view }: { habit: Habit; view: View }) {
   // Ett pågående pass hamnar överst, så att klockan syns utan att scrolla.
-  const active = useTimer().run?.habitId === habit.id;
+  const active = useTimerRun().run?.habitId === habit.id;
   return (
     <>
       {active && <TimerCard habit={habit} />}

@@ -4,7 +4,7 @@ import { go } from "../lib/hooks";
 import { todayFor } from "../lib/dates";
 import { HABIT_COLORS, HABIT_ICONS } from "../lib/types";
 import type { GoalMode } from "../lib/stats";
-import { DEFAULT_TIMER, fmtClock, fmtDuration, TIMER_LIMITS, TIMER_PRESETS, timerError, totalSeconds, type TimerConfig } from "../lib/timer";
+import { DEFAULT_PLAN, fitRounds, fmtClock, PLAN_LIMITS, planError, presetOf, PRESETS, totalLine, type TimerPlan } from "../lib/timer";
 import { Icon } from "./parts";
 
 const ROLLOVER = [
@@ -29,17 +29,28 @@ export default function HabitForm({ id }: { id?: string }) {
   const [icon, setIcon] = useState(existing?.icon ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [rolloverHour, setRolloverHour] = useState(existing?.rolloverHour ?? 0);
-  const [timerOn, setTimerOn] = useState(Boolean(existing?.timer));
-  const initT = existing?.timer ?? DEFAULT_TIMER;
-  const [tWork, setTWork] = useState(String(initT.work));
-  const [tRest, setTRest] = useState(String(initT.rest));
-  const [tRounds, setTRounds] = useState(String(initT.rounds));
-  const [tPrep, setTPrep] = useState(String(initT.prep));
+  const [timerOn, setTimerOn] = useState(Boolean(existing?.timerPlan));
+  const [pf, setPf] = useState<Record<keyof TimerPlan, string>>(() => {
+    const p = existing?.timerPlan ?? DEFAULT_PLAN;
+    return Object.fromEntries(Object.entries(p).map(([k, v]) => [k, String(v)])) as Record<keyof TimerPlan, string>;
+  });
+  const [fitMin, setFitMin] = useState("");
+  const [fitNote, setFitNote] = useState("");
   const [error, setError] = useState("");
 
-  const timerDraft: TimerConfig = { work: Number(tWork), rest: Number(tRest), rounds: Number(tRounds), prep: Number(tPrep) };
-  const timerErr = timerOn ? timerError(timerDraft) : "";
-  function applyPreset(c: TimerConfig) { setTWork(String(c.work)); setTRest(String(c.rest)); setTRounds(String(c.rounds)); setTPrep(String(c.prep)); }
+  const plan = Object.fromEntries(Object.entries(pf).map(([k, v]) => [k, Number(v)])) as unknown as TimerPlan;
+  const planErr = timerOn ? planError(plan) : "";
+  const setField = (k: keyof TimerPlan, v: string) => { setPf((cur) => ({ ...cur, [k]: v })); setFitNote(""); };
+  function applyPreset(v: Pick<TimerPlan, "work" | "rest" | "rounds">) {
+    setPf((cur) => ({ ...cur, work: String(v.work), rest: String(v.rest), rounds: String(v.rounds) })); setFitNote("");
+  }
+  function fit() {
+    const min = Number(fitMin.replace(",", "."));
+    if (!(min > 0) || planError({ ...plan, rounds: 1 })) { setFitNote("Ange minuter och giltiga värden för övriga fält först."); return; }
+    const f = fitRounds(plan, min * 60);
+    setPf((cur) => ({ ...cur, rounds: String(f.rounds) }));
+    setFitNote(`${f.rounds} ronder${plan.sets > 1 ? " per set" : ""}. Faktisk tid ${fmtClock(f.total)} (mål ${fmtClock(min * 60)}).`);
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -52,9 +63,9 @@ export default function HabitForm({ id }: { id?: string }) {
     if (!Number.isInteger(wt) || wt < 1 || wt > 7) return setError("Antal dagar per vecka ska vara ett heltal mellan 1 och 7.");
     if (!startDate) return setError("Välj ett startdatum.");
     if (startDate > todayFor(rolloverHour)) return setError("Startdatumet kan inte ligga i framtiden.");
-    if (timerErr) return setError(`Intervalltimer: ${timerErr}`);
-    const timer = timerOn ? timerDraft : null;
-    const input = { name: name.trim().slice(0, 60), startDate, goal: g, goalMode, color, rolloverHour, dailyTarget: dt, weeklyTarget: wt, icon, description: description.trim().slice(0, 200), timer };
+    if (planErr) return setError(`Timer: ${planErr}`);
+    const timerPlan = timerOn ? plan : null;
+    const input = { name: name.trim().slice(0, 60), startDate, goal: g, goalMode, color, rolloverHour, dailyTarget: dt, weeklyTarget: wt, icon, description: description.trim().slice(0, 200), timerPlan };
     if (editing && id) { updateHabit(id, input); go(`/h/${id}`); }
     else go(`/h/${addHabit(input)}`);
   }
@@ -142,42 +153,53 @@ export default function HabitForm({ id }: { id?: string }) {
           </span>
         </div>
         <div className="summary" aria-live="polite">{summary}</div>
-        <div className="field">
-          <span className="lbl" id="timer-lbl">5. Intervalltimer (valfri)</span>
-          <div className="seg" role="group" aria-labelledby="timer-lbl">
-            <button type="button" aria-pressed={!timerOn} onClick={() => setTimerOn(false)}>Av</button>
-            <button type="button" aria-pressed={timerOn} onClick={() => setTimerOn(true)}>På</button>
-          </div>
-          <span className="hint">
-            För träning i pass: arbete och vila i ett antal varv, med ljud vid varje byte. Timern startas från vanans Idag-sida och registrerar inte dagen; det gör du själv när passet räknas.
-          </span>
-        </div>
-        {timerOn && (
-          <div className="timer-form">
-            <div className="chips" role="group" aria-label="Förslag på intervaller">
-              {TIMER_PRESETS.map(([label, c]) => (
-                <button key={label} type="button" aria-pressed={Number(tWork) === c.work && Number(tRest) === c.rest && Number(tRounds) === c.rounds} onClick={() => applyPreset(c)}>{label}</button>
-              ))}
+        <details className="fold" open={Boolean(existing?.timerPlan)}>
+          <summary>Timer <small>{timerOn ? "på" : "av"}</small></summary>
+          <div className="stack" style={{ marginTop: 12 }}>
+            <div className="seg" role="group" aria-label="Intervalltimer">
+              <button type="button" aria-pressed={!timerOn} onClick={() => setTimerOn(false)}>Av</button>
+              <button type="button" aria-pressed={timerOn} onClick={() => setTimerOn(true)}>På</button>
             </div>
-            <div className="timer-grid">
-              {([
-                ["t-work", "Arbete (sek)", tWork, setTWork, TIMER_LIMITS.work],
-                ["t-rest", "Vila (sek)", tRest, setTRest, TIMER_LIMITS.rest],
-                ["t-rounds", "Varv", tRounds, setTRounds, TIMER_LIMITS.rounds],
-                ["t-prep", "Nedräkning (sek)", tPrep, setTPrep, TIMER_LIMITS.prep],
-              ] as const).map(([fid, label, val, set, [lo, hi]]) => (
-                <div className="field" key={fid}>
-                  <label htmlFor={fid}>{label}</label>
-                  <input id={fid} type="number" inputMode="numeric" min={lo} max={hi} value={val} onChange={(e) => set(e.target.value)} />
-                  {fid !== "t-rounds" && Number(val) >= 60 && Number.isInteger(Number(val)) && <span className="hint">= {fmtClock(Number(val))}</span>}
+            <span className="hint">
+              Intervalltimer för träning i pass, startas från Idag-sidan. Timern är helt skild från dagens status: ett färdigt pass registrerar inte vanan. Det gör du själv med den vanliga knappen. Bara planen sparas och synkas.
+            </span>
+            {timerOn && (
+              <>
+                <div className="chips" role="group" aria-label="Förval">
+                  {PRESETS.map(([id, label, v]) => (
+                    <button key={id} type="button" aria-pressed={presetOf(plan) === id} onClick={() => applyPreset(v)}>{label}</button>
+                  ))}
+                  <button type="button" aria-pressed={presetOf(plan) === "custom"} onClick={() => document.getElementById("t-work")?.focus()}>Egen</button>
                 </div>
-              ))}
-            </div>
-            <div className="summary" aria-live="polite">
-              {timerErr || `Ungefärlig totaltid: ${fmtDuration(totalSeconds(timerDraft))}${timerDraft.prep ? ` (varav ${timerDraft.prep} s nedräkning)` : ""}. Ingen vila efter sista varvet.`}
-            </div>
+                <div className="timer-grid">
+                  <PlanField k="warmup" label="Uppvärmning (sek)" value={pf.warmup} onChange={setField} />
+                  <PlanField k="work" label="Arbete (sek)" value={pf.work} onChange={setField} />
+                  <PlanField k="rest" label="Vila (sek)" value={pf.rest} onChange={setField} />
+                  <PlanField k="rounds" label="Ronder" value={pf.rounds} onChange={setField} />
+                  <PlanField k="cooldown" label="Nedvarvning (sek)" value={pf.cooldown} onChange={setField} />
+                </div>
+                <details className="fold sub-fold">
+                  <summary>Avancerat: set och setvila</summary>
+                  <div className="timer-grid" style={{ marginTop: 10 }}>
+                    <PlanField k="sets" label="Set" value={pf.sets} onChange={setField} />
+                    <PlanField k="setRest" label="Setvila (sek)" value={pf.setRest} onChange={setField} />
+                  </div>
+                  <span className="hint">Ronderna upprepas i varje set. Setvilan ersätter rondvilan mellan två set.</span>
+                </details>
+                <div className="fit">
+                  <label htmlFor="fit">Passa till totaltid</label>
+                  <div className="fit-row">
+                    <input id="fit" type="number" inputMode="decimal" min={1} placeholder="t.ex. 20" value={fitMin} onChange={(e) => setFitMin(e.target.value)} />
+                    <span>min</span>
+                    <button type="button" className="btn ghost" onClick={fit}>Passa</button>
+                  </div>
+                  <span className="hint">{fitNote || "Väljer det antal ronder som ger tid närmast målet. Övriga värden ändras inte."}</span>
+                </div>
+                <div className="summary" aria-live="polite">{planErr || totalLine(plan)}</div>
+              </>
+            )}
           </div>
-        )}
+        </details>
         <div className="field">
           <span className="lbl" id="icon-lbl">Ikon</span>
           <div className="icons" role="group" aria-labelledby="icon-lbl">
@@ -207,5 +229,17 @@ export default function HabitForm({ id }: { id?: string }) {
       </form>
       {editing && <button className="btn danger block" onClick={archive}>Arkivera vanan</button>}
     </main>
+  );
+}
+
+function PlanField({ k, label, value, onChange }: { k: keyof TimerPlan; label: string; value: string; onChange: (k: keyof TimerPlan, v: string) => void }) {
+  const n = Number(value);
+  const secs = k !== "rounds" && k !== "sets";
+  return (
+    <div className="field">
+      <label htmlFor={`t-${k}`}>{label}</label>
+      <input id={`t-${k}`} type="number" inputMode="numeric" min={PLAN_LIMITS[k][0]} max={PLAN_LIMITS[k][1]} value={value} onChange={(e) => onChange(k, e.target.value)} />
+      {secs && Number.isInteger(n) && n >= 60 && <span className="hint">= {fmtClock(n)}</span>}
+    </div>
   );
 }

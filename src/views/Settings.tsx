@@ -4,6 +4,8 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from "../lib/supabase";
 import { sync, useSyncInfo } from "../lib/store";
 import { copyText } from "../lib/hooks";
 import { celebrate, getPrefs, playSound, setPrefs, SOUNDS, type Prefs, type SoundKind } from "../lib/celebrate";
+import { getTimerPrefs, scheduleCue, setTimerPrefs, SIGNAL_PACKS, type SignalPack, type TimerPrefs } from "../lib/timerSound";
+import { unlockAudio } from "../lib/audio";
 import { Icon, SyncBadge } from "./parts";
 
 /** Fyller i de fyra värdena överst i widget-skriptet. */
@@ -89,6 +91,8 @@ export default function Settings({ email }: { email: string }) {
         <button type="button" className="btn ghost" onClick={() => celebrate("#1c7c5d")}>Prova firandet</button>
       </section>
 
+      <TimerSettings />
+
       <section className="card stack">
         <h2 className="h3" style={{ margin: 0 }}>Widget för hemskärmen</h2>
         <p style={{ margin: 0 }}>Widgeten körs av appen Scriptable (gratis i App Store). Den visar dina vanor men kan inte bocka av en dag. Det gör du här i appen.</p>
@@ -132,5 +136,32 @@ export default function Settings({ email }: { email: string }) {
         <p style={{ margin: 0 }}>Öppna sidan i Safari, tryck på Dela och välj <b>Lägg till på hemskärmen</b>. Då startar den som en egen app och fungerar utan nät.</p>
       </section>
     </main>
+  );
+}
+
+/** Timerns signaler. Per enhet, som firandet: en Mac och en telefon kan ha olika volym. */
+function TimerSettings() {
+  const [tp, setTp] = useState<TimerPrefs>(getTimerPrefs);
+  const update = (p: Partial<TimerPrefs>) => { setTimerPrefs(p); setTp(getTimerPrefs()); };
+  function preview() {
+    unlockAudio();
+    scheduleCue("work", 0); scheduleCue("pip", 1.2); scheduleCue("pip", 1.7); scheduleCue("rest", 2.4); scheduleCue("workLast", 3.6);
+  }
+  return (
+    <section className="card stack">
+      <h2 className="h3" style={{ margin: 0 }}>Intervalltimer</h2>
+      <div className="field">
+        <label htmlFor="tvol">Volym för signaler: {tp.volume} %</label>
+        <input id="tvol" type="range" min={0} max={100} step={5} value={tp.volume} onChange={(e) => update({ volume: Number(e.target.value) })} />
+      </div>
+      <div className="field">
+        <label htmlFor="tpack">Signalpaket</label>
+        <select id="tpack" value={tp.pack} onChange={(e) => update({ pack: e.target.value as SignalPack })}>
+          {SIGNAL_PACKS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+        <span className="hint">Gäller bara den här enheten. Arbete = stigande tvåton (sista ronden tre toner), vila = fallande ton, pip de sista 3 sekunderna. Klart = firandeljudet ovan.</span>
+      </div>
+      <button type="button" className="btn ghost" onClick={preview}>Provlyssna</button>
+    </section>
   );
 }

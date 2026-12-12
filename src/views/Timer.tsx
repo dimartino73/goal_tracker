@@ -1,28 +1,24 @@
 import type { Habit } from "../lib/types";
-import {
-  describeTimer, elapsedMs, fmtClock, fmtDuration, pauseTimer, positionAt, resumeTimer, startTimer, stopTimer,
-  totalSeconds, useTimer, type Phase,
-} from "../lib/timer";
+import { describePlan, fmtClock, PHASE_LABEL, totalLine, totalSeconds } from "../lib/timer";
+import { elapsedSec, endRun, pauseRun, resumeRun, runInfo, startRun, useTimerRun } from "../lib/timerRun";
 
-const PHASE_LABEL: Record<Phase, string> = { prep: "Gör dig redo", work: "Arbete", rest: "Vila" };
+// Timern är helt skild från dagens status: inget här importerar eller anropar setDay/setCount.
 
-/**
- * Intervalltimern på vanans Idag-sida. Visas bara om vanan har en timer, eller om
- * ett pass för vanan pågår (även om timern har tagits bort under tiden).
- * Registrerar aldrig dagen: när passet är klart bockar användaren av själv.
- */
+const clockTime = (ms: number) => new Date(ms).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+
+/** Timern på vanans Idag-sida: startkort, pågående pass eller "Pass klart". */
 export function TimerCard({ habit }: { habit: Habit }) {
-  const { run, now } = useTimer();
+  const { run, now } = useTimerRun();
   const mine = run?.habitId === habit.id ? run : null;
 
   if (!mine) {
-    if (!habit.timer) return null;
-    const busy = run && !run.finished;
+    if (!habit.timerPlan) return null;
+    const busy = run && run.finishedAt === null;
     return (
-      <div className="card timer-idle">
-        <div className="tickhead"><span>Intervalltimer</span><b>ca {fmtDuration(totalSeconds(habit.timer))}</b></div>
-        <p className="sub" style={{ margin: "0 0 10px" }}>{describeTimer(habit.timer)}</p>
-        <button type="button" className="btn ghost block" disabled={Boolean(busy)} onClick={() => startTimer(habit.id, habit.timer!)}>
+      <div className="card">
+        <div className="tickhead"><span>Timer</span><b>{fmtClock(totalSeconds(habit.timerPlan))}</b></div>
+        <p className="sub" style={{ margin: "0 0 10px" }}>{describePlan(habit.timerPlan)}<br />{totalLine(habit.timerPlan)}</p>
+        <button type="button" className="btn ghost block" disabled={Boolean(busy)} onClick={() => startRun(habit.id, habit.timerPlan!)}>
           ▶ Starta passet
         </button>
         {busy && <p className="sub" style={{ margin: "8px 0 0" }}>Ett annat pass pågår. <a href={`#/h/${run!.habitId}`}>Gå till det</a></p>}
@@ -30,44 +26,54 @@ export function TimerCard({ habit }: { habit: Habit }) {
     );
   }
 
-  const total = totalSeconds(mine.config);
-  if (mine.finished) {
+  const total = totalSeconds(mine.plan);
+  if (mine.finishedAt !== null) {
     return (
       <div className="card timer-run done" role="status">
-        <div className="timer-phase">Klart!</div>
-        <div className="timer-clock num" style={{ color: habit.color }}>✓</div>
-        <p className="sub" style={{ margin: "0 0 12px", textAlign: "center" }}>
-          {mine.config.rounds} varv · {fmtDuration(total)}. Timern har inte registrerat dagen. Bocka av nedan om passet ska räknas.
-        </p>
-        <button type="button" className="btn ghost block" onClick={stopTimer}>Stäng timern</button>
+        <div className="timer-phase">Pass klart</div>
+        <div className="timer-clock num">{fmtClock(total)}</div>
+        <p className="sub" style={{ margin: "0 0 12px" }}>total tid</p>
+        <button type="button" className="btn ghost block" onClick={endRun}>Stäng</button>
       </div>
     );
   }
 
-  const elapsed = elapsedMs(mine, now) / 1000;
-  const pos = positionAt(mine.segs, elapsed);
-  const seg = pos.seg!;
+  const elapsed = elapsedSec(mine, now);
+  const info = runInfo(mine, now);
+  const seg = info.seg!;
   const paused = mine.pausedAt !== null;
-  const pct = Math.min(100, (elapsed / total) * 100);
-  const segPct = seg ? Math.min(100, ((elapsed - seg.start) / seg.len) * 100) : 100;
+  const segPct = Math.min(100, ((elapsed - seg.start) / seg.len) * 100);
+  const endAt = now + info.totalLeft * 1000;
+  const p = mine.plan;
+  const where = seg.round === 0
+    ? `${p.sets > 1 ? `${p.sets} set × ` : ""}${p.rounds} ronder`
+    : `${p.sets > 1 ? `Set ${seg.set} av ${p.sets} · ` : ""}Rond ${seg.round} av ${p.rounds}`;
+
+  function end() {
+    if (elapsed < 10 || window.confirm("Avsluta passet? Ingenting sparas.")) endRun();
+  }
 
   return (
-    <div className={`card timer-run ${seg.phase}`} aria-live="off">
-      <div className="timer-phase">{paused ? "Pausad" : PHASE_LABEL[seg.phase]}</div>
-      <div className="timer-clock num" role="timer" aria-label={`${PHASE_LABEL[seg.phase]}, ${pos.remaining} sekunder kvar`}>
-        {fmtClock(pos.remaining)}
+    <div className={`card timer-run ${seg.phase}`}>
+      <div className="timer-phase">
+        {paused ? "Pausad" : PHASE_LABEL[seg.phase]}
+        {seg.last && !paused && <span className="timer-last">Sista ronden</span>}
+      </div>
+      <div className="timer-clock num" role="timer" aria-label={`${PHASE_LABEL[seg.phase]}, ${Math.ceil(info.remaining)} sekunder kvar`}>
+        {fmtClock(info.remaining, true)}
       </div>
       <div className="timer-seg"><span style={{ width: `${segPct}%` }} /></div>
-      <div className="tickhead" style={{ marginTop: 10 }}>
-        <span>{seg.phase === "prep" ? `Varv 1 av ${mine.config.rounds} börjar snart` : `Varv ${seg.round} av ${mine.config.rounds}`}</span>
-        <b>{fmtClock(Math.max(0, total - elapsed))} kvar</b>
+      <div className="timer-where">{where}</div>
+      <div className="timer-stats">
+        <div><b className="num">{fmtClock(elapsed)}</b><span>förfluten</span></div>
+        <div><b className="num">{fmtClock(info.totalLeft, true)}</b><span>kvar totalt</span></div>
+        <div><b className="num">{clockTime(endAt)}</b><span>{paused ? "sluttid om du fortsätter nu" : "beräknad sluttid"}</span></div>
       </div>
-      <div className="bar"><span style={{ width: `${pct}%`, background: habit.color }} /></div>
       <div className="timer-btns">
         {paused
-          ? <button type="button" className="btn" onClick={resumeTimer}>▶ Fortsätt</button>
-          : <button type="button" className="btn ghost" onClick={pauseTimer}>❚❚ Paus</button>}
-        <button type="button" className="btn danger" onClick={stopTimer}>Avbryt</button>
+          ? <button type="button" className="btn" onClick={resumeRun}>▶ Fortsätt</button>
+          : <button type="button" className="btn ghost" onClick={pauseRun}>❚❚ Paus</button>}
+        <button type="button" className="btn danger" onClick={end}>Avsluta</button>
       </div>
     </div>
   );
@@ -75,14 +81,14 @@ export function TimerCard({ habit }: { habit: Habit }) {
 
 /** Liten rad på vanans andra flikar när ett pass pågår, så att det inte glöms bort. */
 export function TimerPill({ habit }: { habit: Habit }) {
-  const { run, now } = useTimer();
+  const { run, now } = useTimerRun();
   if (!run || run.habitId !== habit.id) return null;
-  if (run.finished) return <a className="timer-pill" href={`#/h/${habit.id}`}>✓ Passet är klart</a>;
-  const pos = positionAt(run.segs, elapsedMs(run, now) / 1000);
-  if (!pos.seg) return null;
+  if (run.finishedAt !== null) return <a className="timer-pill" href={`#/h/${habit.id}`}>Pass klart · {fmtClock(totalSeconds(run.plan))}</a>;
+  const info = runInfo(run, now);
+  if (!info.seg) return null;
   return (
     <a className="timer-pill" href={`#/h/${habit.id}`}>
-      ⏱ {run.pausedAt !== null ? "Pausad" : PHASE_LABEL[pos.seg.phase]} {fmtClock(pos.remaining)} · varv {pos.seg.round}/{run.config.rounds}
+      ⏱ {run.pausedAt !== null ? "Pausad" : PHASE_LABEL[info.seg.phase]} {fmtClock(info.remaining, true)} · {fmtClock(info.totalLeft, true)} kvar
     </a>
   );
 }

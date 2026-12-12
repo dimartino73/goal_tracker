@@ -1,19 +1,20 @@
--- Intervalltimer per vana (valfri): arbete, vila, antal varv och nedräkning före start, i sekunder.
---   {"work": 20, "rest": 10, "rounds": 8, "prep": 5}   eller null = ingen timer.
+-- Intervalltimer per vana (valfri). Bara PLANEN sparas, i sekunder:
+--   {"warmup": 60, "work": 20, "rest": 10, "rounds": 8, "sets": 1, "setRest": 0, "cooldown": 60}
+--   null = ingen timer. Pågående pass lagras bara lokalt på enheten.
 --
 -- Körs för hand i Supabase Studio efter 20261211090000_weekly_target.sql. Idempotent.
--- Timern registrerar aldrig dagen; den är bara ett verktyg. Statistik och widget påverkas inte.
+-- Timern registrerar aldrig dagen. habit_days, statistiken och widgeten (habit_widget) ändras inte.
 --
 -- Till skillnad från tidigare kolumner skriver en GAMMAL klient (utan fältet) inte över timern:
--- den sätts i ett eget steg och bara när nyckeln "timer" finns i raden som skickas. Det skyddar
+-- den sätts i ett eget steg och bara när nyckeln "timer_plan" finns i raden som skickas. Det skyddar
 -- timern mot äldre PWA-cachar och mot Mac-appen innan den har fått stödet.
 
 alter table public.habits
-  add column if not exists timer jsonb;
+  add column if not exists timer_plan jsonb;
 
 do $$ begin
-  alter table public.habits add constraint habits_timer_object
-    check (timer is null or (jsonb_typeof(timer) = 'object' and pg_column_size(timer) <= 512));
+  alter table public.habits add constraint habits_timer_plan_object
+    check (timer_plan is null or (jsonb_typeof(timer_plan) = 'object' and pg_column_size(timer_plan) <= 1024));
 exception when duplicate_object then null;
 end $$;
 
@@ -37,16 +38,16 @@ begin
     updated_at = excluded.updated_at
   where excluded.updated_at > h.updated_at;
 
-  -- Timern: bara rader som skickar nyckeln, och bara om ändringen vann ovan
+  -- Timerplanen: bara rader som skickar nyckeln, och bara om ändringen vann ovan
   -- (updated_at är då exakt den inkommande). JSON-null betyder "ta bort timern".
   update public.habits h
-     set timer = nullif(r->'timer', 'null'::jsonb)
+     set timer_plan = nullif(r->'timer_plan', 'null'::jsonb)
     from jsonb_array_elements(rows) r
-   where r ? 'timer'
+   where r ? 'timer_plan'
      and h.id = (r->>'id')::uuid
      and h.user_id = auth.uid()
      and h.updated_at = (r->>'updated_at')::timestamptz
-     and h.timer is distinct from nullif(r->'timer', 'null'::jsonb);
+     and h.timer_plan is distinct from nullif(r->'timer_plan', 'null'::jsonb);
 end $$;
 
 revoke all on function public.upsert_habits(jsonb) from public, anon;

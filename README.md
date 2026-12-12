@@ -25,7 +25,7 @@ Rekommendation: ett **eget Supabase-projekt**, så att kvoten (egress, lagring) 
    Kör därefter `supabase/migrations/20261202090000_daily_target_icon.sql` (dagligt antal gånger och ikon per vana). Även den går att köra om.
    Kör sist `supabase/migrations/20261204090000_description.sql` (kort beskrivning per vana). Går också att köra om.
    Kör därefter `supabase/migrations/20261211090000_weekly_target.sql` (veckomål: dagar per vecka). Går också att köra om. Widgeten behöver den för att räkna streaken likadant som appen.
-   Kör sist `supabase/migrations/20261212090000_interval_timer.sql` (valfri intervalltimer per vana). Går också att köra om. Utan den fungerar timern bara på enheten där den ställdes in.
+   Kör sist `supabase/migrations/20261212090000_interval_timer.sql` (kolumnen `habits.timer_plan` för intervalltimerns plan). Går också att köra om. Utan den sparas timerplanen bara på enheten där den ställdes in.
 2. Authentication → URL Configuration: lägg in appens adress som **Site URL** och under **Redirect URLs** (`https://<din-adress>/**` och `http://localhost:8081/**`).
 3. Vill du stänga för andra: Authentication → Sign In / Providers → stäng av "Allow new users to sign up" när du själv har skapat ditt konto.
 
@@ -73,7 +73,14 @@ Storlekar: liten, medel, stor (upp till fyra vanor) samt låsskärmens cirkel, r
 
 **Dygnsgräns.** Per vana kan du välja att dygnet byter klockan 01–06 i stället för midnatt, så en registrering efter midnatt hamnar på rätt dag. Widgeten använder samma inställning.
 
-**Intervalltimer (valfri).** Per vana kan du slå på en timer för träning i pass: arbete, vila, antal varv och nedräkning före start (sekunder). Formuläret visar ungefärlig totaltid (nedräkning + varv × arbete + vila mellan varven, ingen vila efter sista varvet). Timern startas från vanans Idag-sida och ger ljud vid varje byte (två höga pip = arbete, fallande pip = vila, tre korta pip sista sekunderna, slutsignal). Ljuden är fasta och oberoende av firandeljudet i Inställningar. **Timern registrerar aldrig dagen**: när passet är klart bockar du av själv. Inställningen synkas (kolumnen `habits.timer`, jsonb); själva passet lever bara i minnet på enheten, och laddas sidan om försvinner det. Tiden räknas ur tidsstämplar, så den visar rätt efter att appen legat i bakgrunden, men ljud som skulle ha spelats under tiden spelas inte i efterhand. Medan passet går ber appen om att skärmen hålls tänd (Wake Lock). Äldre klienter utan stödet (gammal PWA-cache, Mac-appen) skriver inte över timern: servern sätter den bara när fältet skickas med.
+**Intervalltimer (valfri, per vana).** Timern är helt skild från dagens status: ett färdigt pass registrerar inte vanan och rör inte dagposterna. När passet är slut visas "Pass klart" med total tid, och du bockar av dagen själv med den vanliga knappen. Därför hör ett pass som slutar efter midnatt inte heller till någon dag.
+
+- *Plan* (Redigera vana → Timer): uppvärmning, arbete, vila, ronder och nedvarvning, i sekunder. Under Avancerat finns set och setvila; setvilan ersätter rondvilan mellan två set, och det blir ingen vila efter sista ronden. Förval: Tabata 20/10×8, 40/20×8, EMOM 10 min (60 s per rond, ingen separat vila) och Egen. Förvalen ändrar bara arbete, vila och ronder. En rad räknar totaltiden live ("Totalt 8:40 (4:00 arbete, 2:40 vila, 2:00 upp-/nedvarvning)"). *Passa till totaltid* väljer det antal ronder per set som ger tid närmast målet och visar den faktiska tiden.
+- *Sparas:* bara planen, i `habits.timer_plan` (jsonb, null = ingen timer). Statistiken, widgeten och dagposterna ändras inte. Äldre klienter (gammal PWA-cache, Mac-appen) skriver inte över planen: servern sätter den bara när fältet skickas med.
+- *Pågående pass* finns bara lokalt på enheten (`localStorage`), så det överlever en omladdning men syns inte på andra enheter.
+- *Motorn* (`src/lib/timer.ts`) är rena funktioner: `phaseAt(plan, förfluten tid)` ger fas, rond och tid kvar. Tiden räknas som nu − start − summan av pauser, aldrig genom att räkna tick. Därför visar klockan rätt även efter att appen legat i bakgrunden.
+- *Ljud* (`src/lib/audio.ts`, `timerSound.ts`): arbete = ljus stigande tvåton, vila = lägre fallande ton, pip de sista 3 sekunderna i varje fas, tre stigande toner och en markering "Sista ronden" för passets sista arbetsrond, klart = det valda firandeljudet. Signalerna schemaläggs på AudioContext-klockan cirka 120 ms i förväg (inte med setTimeout). En signal som missats med mer än 0,25 s, till exempel medan skärmen var låst, spelas inte i efterhand. Volym och signalpaket ställs in per enhet under Inställningar → Intervalltimer.
+- Medan ett pass går ber appen om att skärmen hålls tänd (Wake Lock).
 
 **Arkivera, inte radera.** En vana arkiveras (döljs, historiken sparas) och kan återställas. Permanent radering finns inte, eftersom en raderad rad inte når andra enheter i en synk som bygger på ändringstid.
 
@@ -92,5 +99,5 @@ Widgeten kan inte bocka av en dag. Scriptable saknar knappar i widgets, och ett 
 - Widgeten är **ej provkörd på en riktig iPhone**. Den är skriven mot Scriptables dokumenterade API och logiken är testad i Node, men själva ritandet (storlekar, marginaler, låsskärmen) behöver ses på en enhet och kan behöva justeras.
 - Widgeten uppdateras när iOS bestämmer (cirka var 30:e minut som mest). Appen kan inte tvinga fram en uppdatering.
 - Ingen realtid mellan enheter: synk sker vid start, när appen kommer i förgrunden, när nätet återkommer och efter varje ändring.
-- Intervalltimern är **ej provkörd på en riktig iPhone**. På iOS kan ljudet tystas av ringlägesknappen (tyst läge), signaler spelas inte medan skärmen är låst eller appen ligger i bakgrunden, och Wake Lock i hemskärmsappen kräver en nyare iOS. Vibration finns bara på Android.
+- Intervalltimern är **ej provkörd på en riktig iPhone**. På iOS kan ljudet tystas av ringlägesknappen (tyst läge). Signaler spelas inte medan skärmen är låst eller appen ligger i bakgrunden. Wake Lock i hemskärmsappen kräver en nyare iOS. Efter en omladdning mitt i ett pass är ljudet låst tills du trycker någonstans. Vibration finns bara på Android.
 - Inloggning med e-post och lösenord. Ingen återställning av lösenord är inbyggd i appen; använd Supabase-dashboarden.
