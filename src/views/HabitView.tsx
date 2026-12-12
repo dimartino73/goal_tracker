@@ -5,7 +5,9 @@ import { setCount, setDay, useStore } from "../lib/store";
 import type { Habit } from "../lib/types";
 import { useTimerRun } from "../lib/timerRun";
 import { TimerCard, TimerPill } from "./Timer";
-import { Bar, DayControl, HabitName, Icon, Strip, SyncBadge, useHabitStats } from "./parts";
+import { Bar, DayControl, HabitName, Strip, SyncBadge, useHabitStats } from "./parts";
+import { NavLink, Screen } from "./Screen";
+import { haptic } from "../lib/haptic";
 
 type Tab = "idag" | "kalender" | "statistik";
 
@@ -13,10 +15,9 @@ export default function HabitView({ id, tab }: { id: string; tab: Tab }) {
   const habit = useStore().habits[id];
   if (!habit) {
     return (
-      <main className="shell">
-        <div className="topbar"><a className="iconbtn" href="#/" aria-label="Tillbaka"><Icon name="back" /></a><h1>Vanan finns inte</h1></div>
+      <Screen title="Vanan finns inte" back={{ href: "#/", label: "Vanor" }} tab="vanor">
         <p className="sub">Den kan ha tagits bort på en annan enhet, eller så har den inte hunnit synkas hit än.</p>
-      </main>
+      </Screen>
     );
   }
   return <HabitScreen habit={habit} tab={tab} />;
@@ -25,24 +26,20 @@ export default function HabitView({ id, tab }: { id: string; tab: Tab }) {
 function HabitScreen({ habit, tab }: { habit: Habit; tab: Tab }) {
   const view = useHabitStats(habit);
   return (
-    <main className="shell">
-      <div className="topbar">
-        <a className="iconbtn" href="#/" aria-label="Tillbaka"><Icon name="back" /></a>
-        <h1><HabitName habit={habit} /></h1>
-        <a className="iconbtn" href={`#/h/${habit.id}/redigera`} aria-label="Redigera vanan"><Icon name="edit" /></a>
-      </div>
+    <Screen title={<HabitName habit={habit} />} back={{ href: "#/", label: "Vanor" }} tab="vanor"
+      right={<NavLink href={`#/h/${habit.id}/redigera`}>Redigera</NavLink>}>
       {habit.description && <p className="habit-desc">{habit.description}</p>}
       <nav className="tabs" aria-label="Vyer">
         {([["idag", "Idag"], ["kalender", "Kalender"], ["statistik", "Statistik"]] as const).map(([t, label]) => (
-          <a key={t} href={`#/h/${habit.id}${t === "idag" ? "" : "/" + t}`} aria-current={tab === t ? "page" : undefined}>{label}</a>
+          <a key={t} href={`#/h/${habit.id}${t === "idag" ? "" : "/" + t}`} aria-current={tab === t ? "page" : undefined} onClick={() => haptic()}>{label}</a>
         ))}
       </nav>
       {tab !== "idag" && <TimerPill habit={habit} />}
       {tab === "idag" && <Today habit={habit} view={view} />}
       {tab === "kalender" && <Calendar habit={habit} view={view} />}
       {tab === "statistik" && <StatsTab habit={habit} view={view} />}
-      <div><SyncBadge /></div>
-    </main>
+      <div className="center"><SyncBadge /></div>
+    </Screen>
   );
 }
 
@@ -138,7 +135,7 @@ function Calendar({ habit, view }: { habit: Habit; view: View }) {
     cells.push(
       <button key={day} type="button" disabled={off} aria-label={label}
         className={`day ${off ? "off" : v === "done" || v === "miss" ? v : part ? "part" : ""}${day === sel ? " sel" : ""}${day === view.today ? " today" : ""}`}
-        onClick={() => { setSel(day); setEffect(""); }}>{n}</button>,
+        onClick={() => { haptic(); setSel(day); setEffect(""); }}>{n}</button>,
     );
   }
   const selV = sel ? view.days[sel] ?? "none" : null;
@@ -169,7 +166,7 @@ function Calendar({ habit, view }: { habit: Habit; view: View }) {
           )}
           <div className="choices">
             {([["done", "Klarad"], ["miss", "Missad"], ["none", "Ej angiven"]] as const).map(([v, label]) => (
-              <button key={v} type="button" data-v={v} aria-pressed={selV === v} onClick={() => choose(sel, v)}>{label}</button>
+              <button key={v} type="button" data-v={v} aria-pressed={selV === v} onClick={() => { haptic(); choose(sel, v); }}>{label}</button>
             ))}
           </div>
           {effect && <p className="notice" style={{ margin: "10px 0 0" }} role="status">{effect}</p>}
