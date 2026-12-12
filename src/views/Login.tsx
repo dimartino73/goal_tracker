@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { SUPABASE_URL, supabase } from "../lib/supabase";
+import { VersionTag } from "./parts";
 
 // "Failed to fetch" säger bara att anropet aldrig nådde fram. Visa vart det försökte gå,
 // eftersom en felskriven VITE_SUPABASE_URL är den vanligaste orsaken.
@@ -67,6 +68,7 @@ export default function Login({ linkError }: { linkError?: string | null }) {
           {mode === "in" ? "Ny här? Skapa konto" : "Har du redan konto? Logga in"}
         </button>
       </form>
+      <VersionTag />
     </main>
   );
 }

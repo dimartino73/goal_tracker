@@ -2,7 +2,7 @@ import { useState } from "react";
 import { activeHabits, archivedHabits, updateHabit, useStore } from "../lib/store";
 import { go } from "../lib/hooks";
 import type { Habit } from "../lib/types";
-import { Bar, DayControl, HabitName, Icon, Strip, SyncBadge, useHabitStats } from "./parts";
+import { Bar, DayControl, HabitName, Icon, Strip, SyncBadge, VersionTag, useHabitStats } from "./parts";
 
 function HabitCard({ habit }: { habit: Habit }) {
   const { today, days, stats, progress, left, pct, unit, count } = useHabitStats(habit);
@@ -41,6 +41,7 @@ export default function HabitList() {
         <a className="iconbtn" href="#/installningar" aria-label="Inställningar"><Icon name="gear" /></a>
       </div>
       <div><SyncBadge /></div>
+      <VersionTag />
 
       {habits.length === 0 ? (
         <div className="card empty">
