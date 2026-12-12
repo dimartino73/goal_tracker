@@ -40,27 +40,33 @@ function toDayMap(entry) {
   return map;
 }
 
-function computeStats(days, startDate, today) {
+const weekdayIndex = (day) => (new Date(parseDay(day)).getUTCDay() + 6) % 7;
+
+function computeStats(days, startDate, today, weeklyTarget) {
+  const wt = weeklyTarget || 7;
+  const weekly = wt < 7;
   let total = 0, longest = 0, run = 0;
+  let weekDone = 0, weekNeeded = 7, weekBroken = false;
   for (let d = startDate; d <= today; d = addDays(d, 1)) {
     const v = days[d];
     const pending = d === today && (v === undefined || v === "none");
-    if (v === "done") { total++; run++; if (run > longest) longest = run; }
-    else if (!pending) run = 0;
+    const dow = weekdayIndex(d);
+    if (weekly && (dow === 0 || d === startDate)) { weekDone = 0; weekBroken = false; weekNeeded = Math.min(wt, 7 - dow); }
+    if (v === "done") {
+      total++; weekDone++;
+      if (!weekBroken) { run++; if (run > longest) longest = run; }
+    } else if (!pending) {
+      if (!weekly) run = 0;
+      else if (!weekBroken && weekDone + (6 - dow) < weekNeeded) { weekBroken = true; run = 0; }
+    }
   }
-  let current = 0;
-  let p;
-  if (days[today] === "done") p = today;
-  else if (days[today] === "miss") p = null;
-  else p = addDays(today, -1);
-  while (p && p >= startDate && days[p] === "done") { current++; p = addDays(p, -1); }
-  return { current, longest, total };
+  return { current: run, longest, total };
 }
 
 function summarize(habit, entry, now) {
   const today = todayFor(habit.rolloverHour || 0, now);
   const days = toDayMap(entry);
-  const s = computeStats(days, habit.startDate, today);
+  const s = computeStats(days, habit.startDate, today, habit.weeklyTarget);
   const progress = habit.goalMode === "total" ? s.total : s.current;
   return {
     habit, today, days, stats: s, progress,

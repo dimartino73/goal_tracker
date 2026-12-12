@@ -1,4 +1,4 @@
-import { addDays, monthKey } from "./dates";
+import { addDays, monthKey, weekdayIndex, weekStart } from "./dates";
 
 export type Status = "done" | "miss" | "none";
 export type GoalMode = "streak" | "total";
@@ -33,13 +33,23 @@ export interface Stats {
  * En oregistrerad IDAG bryter inte streaken, för dagen är inte slut. Är
  * idag uttryckligen markerad som missad är streaken noll.
  *
- * VIKTIGT: widget/dagraknare.js har en kopia av den här logiken (Scriptable
+ * `weeklyTarget` är antal klarade dagar per vecka (måndag–söndag), 1–7. Med 7
+ * (varje dag) bryter varje dag som inte är klarad streaken. Med färre dagar
+ * bryts streaken först när veckans mål inte längre kan nås: den första
+ * icke-klarade dagen där klarade dagar + återstående dagar i veckan < målet.
+ * Resten av den veckan räknas då bara in i "totalt", inte i streaken. En
+ * första vecka som är påbörjad (startdatum mitt i veckan) får ett
+ * proportionerligt mål: högst så många dagar som finns kvar av veckan.
+ *
+ * VIKTIGT: widget/dagraknare-widget.cjs har en kopia av den här logiken (Scriptable
  * kan inte importera från appen). stats.test.ts jämför de två.
  */
-export function computeStats(days: DayMap, startDate: string, today: string): Stats {
+export function computeStats(days: DayMap, startDate: string, today: string, weeklyTarget = 7): Stats {
   let total = 0, longest = 0, run = 0;
   const breaks: Streak[] = [];
   const months: Record<string, MonthStat> = {};
+  const weekly = weeklyTarget < 7;
+  let weekDone = 0, weekNeeded = 7, weekBroken = false;
 
   for (let d = startDate; d <= today; d = addDays(d, 1)) {
     const v = days[d];
@@ -48,26 +58,64 @@ export function computeStats(days: DayMap, startDate: string, today: string): St
     const pending = d === today && (v === undefined || v === "none");
     if (!pending) m.days++;
 
+    const dow = weekdayIndex(d);
+    if (weekly && (dow === 0 || d === startDate)) {
+      weekDone = 0;
+      weekBroken = false;
+      weekNeeded = Math.min(weeklyTarget, 7 - dow);
+    }
+
     if (v === "done") {
-      total++; run++; m.done++;
-      if (run > longest) longest = run;
+      total++; m.done++; weekDone++;
+      if (!weekBroken) {
+        run++;
+        if (run > longest) longest = run;
+      }
     } else if (!pending) {
-      if (run > 0) breaks.push({ len: run, brokenOn: d });
-      run = 0;
+      if (!weekly) {
+        if (run > 0) breaks.push({ len: run, brokenOn: d });
+        run = 0;
+      } else if (!weekBroken && weekDone + (6 - dow) < weekNeeded) {
+        weekBroken = true;
+        if (run > 0) breaks.push({ len: run, brokenOn: d });
+        run = 0;
+      }
     }
   }
 
-  let current = 0;
-  let p: string | null;
-  if (days[today] === "done") p = today;
-  else if (days[today] === "miss") p = null;
-  else p = addDays(today, -1);
-  while (p && p >= startDate && days[p] === "done") {
-    current++;
-    p = addDays(p, -1);
-  }
+  // Streaken just nu är det som löpte vid slutet av loopen: en oregistrerad idag
+  // bryter inte, en missad idag gör det.
+  return { current: run, longest, total, breaks, months };
+}
 
-  return { current, longest, total, breaks, months };
+export interface WeekProgress {
+  /** Klarade dagar hittills den här veckan. */
+  done: number;
+  /** Veckans mål (sänkt för en påbörjad första vecka). */
+  needed: number;
+  /** Dagar kvar av veckan efter idag. */
+  daysAfter: number;
+  /** Veckans mål är nått. */
+  met: boolean;
+  /** Målet kan inte längre nås den här veckan. */
+  lost: boolean;
+}
+
+/** Hur veckan ser ut just nu, för den som har ett veckomål under 7. */
+export function weekProgress(days: DayMap, startDate: string, today: string, weeklyTarget: number): WeekProgress {
+  const from = weekStart(today) < startDate ? startDate : weekStart(today);
+  const needed = Math.min(weeklyTarget, 7 - weekdayIndex(from));
+  let done = 0;
+  for (let d = from; d <= today; d = addDays(d, 1)) if (days[d] === "done") done++;
+  const daysAfter = 6 - weekdayIndex(today);
+  const todayOpen = days[today] !== "done" && days[today] !== "miss";
+  const potential = done + daysAfter + (todayOpen ? 1 : 0);
+  return { done, needed, daysAfter, met: done >= needed, lost: done < needed && potential < needed };
+}
+
+/** Dagar tills ett mål på `left` klarade dagar är nått, om veckomålet hålls. */
+export function etaDays(left: number, weeklyTarget: number): number {
+  return Math.ceil((left * 7) / Math.max(1, weeklyTarget));
 }
 
 export function goalProgress(stats: Pick<Stats, "current" | "total">, mode: GoalMode): number {

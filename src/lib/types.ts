@@ -1,4 +1,5 @@
 import type { GoalMode, Status } from "./stats";
+import type { TimerPlan } from "./timer";
 
 export interface Habit {
   id: string;
@@ -9,12 +10,16 @@ export interface Habit {
   color: string;
   /** Antal gånger per dag som krävs för att dagen ska räknas som klarad (1–100). */
   dailyTarget: number;
+  /** Antal klarade dagar per vecka (måndag–söndag, 1–7). 7 = varje dag. */
+  weeklyTarget: number;
   /** Emoji som visas före namnet, eller tom sträng för ingen. */
   icon: string;
   /** Kort valfri beskrivning (max 200 tecken). */
   description: string;
   /** Timme då dygnet byter (0–6). 3 betyder att 00:00–02:59 räknas som gårdagen. */
   rolloverHour: number;
+  /** Valfri plan för intervalltimern. null = ingen timer. Ett pass registrerar aldrig dagen. */
+  timerPlan: TimerPlan | null;
   archived: boolean;
   createdAt: string;
   /** Klientens ändringstid (ISO). Nyast vinner vid synk. */

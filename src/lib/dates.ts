@@ -65,3 +65,13 @@ export function leadingBlanks(key: string): number {
   const [y, m] = key.split("-").map(Number);
   return (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
 }
+
+/** Veckodag med måndag = 0 … söndag = 6. */
+export function weekdayIndex(day: string): number {
+  return (new Date(parseDay(day)).getUTCDay() + 6) % 7;
+}
+
+/** Måndagen i veckan som dagen ligger i. Veckor räknas måndag–söndag. */
+export function weekStart(day: string): string {
+  return addDays(day, -weekdayIndex(day));
+}

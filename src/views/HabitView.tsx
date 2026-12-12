@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { addDays, daysInMonth, leadingBlanks, monthKey, monthLabel, shiftMonth, shortLabel, WEEKDAYS_SHORT } from "../lib/dates";
-import { computeStats, countOf, describeChange, goalProgress, statusForCount, type DayMap, type Status } from "../lib/stats";
+import { computeStats, countOf, describeChange, etaDays, goalProgress, statusForCount, type DayMap, type Status } from "../lib/stats";
 import { setCount, setDay, useStore } from "../lib/store";
 import type { Habit } from "../lib/types";
+import { useTimerRun } from "../lib/timerRun";
+import { TimerCard, TimerPill } from "./Timer";
 import { Bar, DayControl, HabitName, Icon, Strip, SyncBadge, useHabitStats } from "./parts";
 
 type Tab = "idag" | "kalender" | "statistik";
@@ -35,6 +37,7 @@ function HabitScreen({ habit, tab }: { habit: Habit; tab: Tab }) {
           <a key={t} href={`#/h/${habit.id}${t === "idag" ? "" : "/" + t}`} aria-current={tab === t ? "page" : undefined}>{label}</a>
         ))}
       </nav>
+      {tab !== "idag" && <TimerPill habit={habit} />}
       {tab === "idag" && <Today habit={habit} view={view} />}
       {tab === "kalender" && <Calendar habit={habit} view={view} />}
       {tab === "statistik" && <StatsTab habit={habit} view={view} />}
@@ -45,24 +48,43 @@ function HabitScreen({ habit, tab }: { habit: Habit; tab: Tab }) {
 
 type View = ReturnType<typeof useHabitStats>;
 
-function etaText(view: View): string {
+function etaText(habit: Habit, view: View): string {
   if (view.left === 0) return "Målet är nått";
-  const eta = addDays(view.today, view.left);
+  const eta = addDays(view.today, etaDays(view.left, habit.weeklyTarget));
   return `Beräknat mål: ${shortLabel(eta, Number(view.today.slice(0, 4)))}`;
 }
 
 function Today({ habit, view }: { habit: Habit; view: View }) {
+  // Ett pågående pass hamnar överst, så att klockan syns utan att scrolla.
+  const active = useTimerRun().run?.habitId === habit.id;
   return (
     <>
+      {active && <TimerCard habit={habit} />}
       <div className="card hero">
         <div>
           <div className="big num" style={{ color: habit.color }}>{view.progress}</div>
           <div className="sub" style={{ fontSize: 15 }}>{view.unit}</div>
         </div>
         <Bar pct={view.pct} color={habit.color} />
-        <div className="sub"><b style={{ color: "var(--ink)" }}>{view.left === 0 ? "Målet nått" : `${view.left} dagar kvar`}</b> till {habit.goal} · {etaText(view)}</div>
+        <div className="sub"><b style={{ color: "var(--ink)" }}>{view.left === 0 ? "Målet nått" : `${view.left} dagar kvar`}</b> till {habit.goal} · {etaText(habit, view)}</div>
       </div>
       <DayControl habit={habit} day={view.today} count={view.count} big />
+      {!active && <TimerCard habit={habit} />}
+      {view.week && (
+        <div className="card">
+          <div className="tickhead"><span>Den här veckan</span>
+            <b style={{ color: view.week.met ? habit.color : view.week.lost ? "var(--miss)" : "var(--ink)" }}>
+              {view.week.met ? "✓ Veckomålet nått" : `${view.week.done} av ${view.week.needed} dagar`}
+            </b>
+          </div>
+          <Bar pct={Math.min(100, (view.week.done / view.week.needed) * 100)} color={habit.color} />
+          <p className="sub" style={{ margin: "10px 0 0" }}>
+            {view.week.met ? "Resten av veckan är valfri."
+              : view.week.lost ? `Veckomålet ${view.week.needed} går inte längre att nå; streaken bröts. Ny vecka börjar på måndag.`
+              : `${view.week.needed - view.week.done} kvar, ${view.week.daysAfter} ${view.week.daysAfter === 1 ? "dag" : "dagar"} efter idag.`}
+          </p>
+        </div>
+      )}
       <div className="meta">
         <div><b>{view.stats.current}</b><span>i rad nu</span></div>
         <div><b>{view.stats.longest}</b><span>längsta</span></div>
@@ -88,8 +110,8 @@ function Calendar({ habit, view }: { habit: Habit; view: View }) {
     // Räkna före och efter på samma dagar, så ändringen kan förklaras för användaren.
     const before: DayMap = { ...view.days };
     const after: DayMap = { ...view.days, [day]: status };
-    const b = goalProgress(computeStats(before, habit.startDate, view.today), habit.goalMode);
-    const a = goalProgress(computeStats(after, habit.startDate, view.today), habit.goalMode);
+    const b = goalProgress(computeStats(before, habit.startDate, view.today, habit.weeklyTarget), habit.goalMode);
+    const a = goalProgress(computeStats(after, habit.startDate, view.today, habit.weeklyTarget), habit.goalMode);
     setEffect(describeChange(b, a, habit.goalMode));
   }
 

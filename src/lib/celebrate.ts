@@ -1,5 +1,6 @@
 // Firande när en dag blir klarad: konfetti (canvas, inga beroenden) och ett valbart ljud
 // (Web Audio, inga ljudfiler). Inställningarna ligger i localStorage per enhet.
+import { audio, noiseBurst, tone } from "./audio";
 /** Inspelade ljud (public/sounds, CC0) och två syntetiska (applåder, konfettikanon). */
 const FILES = {
   glass: ["Glas", "glass-achievement"], arcade: ["Arkad, nivå upp", "arcade-level-up"],
@@ -31,58 +32,6 @@ export function setPrefs(p: Partial<Prefs>) {
   try { localStorage.setItem(KEY, JSON.stringify({ ...getPrefs(), ...p })); } catch { /* privat läge */ }
 }
 
-let ctx: AudioContext | undefined;
-let bus: GainNode | undefined;
-
-/** Gemensam utgång: lätt eko för rumsklang och en kompressor så att allt blir högt men utan att klippa. */
-function out(c: AudioContext): GainNode {
-  if (bus) return bus;
-  const comp = c.createDynamicsCompressor();
-  const master = c.createGain(); master.gain.value = 0.9;
-  const delay = c.createDelay(); delay.delayTime.value = 0.13;
-  const fb = c.createGain(); fb.gain.value = 0.3;
-  const wet = c.createGain(); wet.gain.value = 0.28;
-  bus = c.createGain();
-  bus.connect(comp);
-  bus.connect(delay); delay.connect(fb).connect(delay); delay.connect(wet).connect(comp);
-  comp.connect(master).connect(c.destination);
-  return bus;
-}
-
-function noiseBuf(c: AudioContext, secs: number): AudioBuffer {
-  const buf = c.createBuffer(1, Math.floor(c.sampleRate * secs), c.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  return buf;
-}
-
-/** En ton med snabb attack och exponentiell utklingning; övertoner ger klang. */
-function tone(c: AudioContext, f: number, at: number, len: number, o: { type?: OscillatorType; vol?: number; harm?: number; lp?: number } = {}) {
-  const t = c.currentTime + at;
-  const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(o.vol ?? 0.5, t + 0.008);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  let node: AudioNode = g;
-  if (o.lp) { const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = o.lp; g.connect(lp); node = lp; }
-  node.connect(out(c));
-  for (const [mult, amp] of [[1, 1], [o.harm ? 2 : 0, 0.4], [o.harm ? 3 : 0, 0.2]] as const) {
-    if (!mult) continue;
-    const osc = c.createOscillator(), og = c.createGain();
-    osc.type = o.type ?? "sine"; osc.frequency.value = f * mult; og.gain.value = amp;
-    osc.connect(og).connect(g); osc.start(t); osc.stop(t + len + 0.05);
-  }
-}
-
-function noiseBurst(c: AudioContext, at: number, len: number, freq: number, q: number, vol: number, sweepTo?: number) {
-  const t = c.currentTime + at;
-  const src = c.createBufferSource(); src.buffer = noiseBuf(c, len + 0.1);
-  const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
-  if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + len);
-  const g = c.createGain();
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  src.connect(f).connect(g).connect(out(c)); src.start(t); src.stop(t + len + 0.1);
-}
 
 export function playSound(kind: SoundKind) {
   if (kind === "off") return;
@@ -95,9 +44,7 @@ export function playSound(kind: SoundKind) {
     return;
   }
   try {
-    ctx ??= new AudioContext();
-    const c = ctx;
-    if (c.state === "suspended") void c.resume();
+    const c = audio();
     if (kind === "applause") {
       for (let i = 0; i < 70; i++) {            // många korta klappar, tätast i mitten
         const at = Math.random() * 1.9, env = Math.sin((at / 1.9) * Math.PI) + 0.25;
