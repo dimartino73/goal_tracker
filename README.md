@@ -57,6 +57,38 @@ I appen: Inställningar → Widget för hemskärmen → Skapa widget-nyckel → 
 
 Storlekar: liten, medel, stor (upp till fyra vanor) samt låsskärmens cirkel, rektangel och rad.
 
+### 6. Mac-appen (Electron, valfri)
+
+Ett tunt Electron-skal i `desktop/` runt samma webbapp. Webbappen byggs med `vite build --mode electron` till `desktop/web/` (relativa sökvägar, ingen service worker) och laddas som lokala filer. Electron och electron-builder ligger i `desktop/package.json`, inte i rotens, så att Cloudflare-bygget inte laddar ner Electron.
+
+Lägg repot utanför iCloud (t.ex. `~/Developer/goal_tracker`, inte `~/Documents` eller Skrivbordet), annars synkas `node_modules` och byggen.
+
+```sh
+cp .env.example .env    # samma VITE_SUPABASE_URL och VITE_SUPABASE_ANON_KEY som webben; bakas in vid bygget
+npm install
+npm run mac:install     # Electron + electron-builder i desktop/
+npm run mac:dev         # bygger webben och startar appen
+npm run mac:build       # bygger desktop/release/Dagräknare-<version>-arm64.dmg och mac-arm64/Dagräknare.app
+```
+
+Intel-Mac: `npm run mac:web && npm --prefix desktop run dist:x64`.
+
+**Signering:** ingen Developer ID, ingen notarisering. Appen ad-hoc-signeras (`identity: "-"`), vilket krävs för att arm64-appar ska starta alls. Första gången: högerklicka på appen → Öppna (eller Systeminställningar → Integritet och säkerhet → Öppna ändå). Kontroll: `codesign -dv --verbose=2 "desktop/release/mac-arm64/Dagräknare.app"` ska visa `Signature=adhoc`.
+
+**Skillnader mot webben**
+- Kortkommandon under ett pass: mellanslag = paus/fortsätt, ← / → = föregående/nästa fas, Esc = avsluta (frågar om passet pågått mer än 10 s). Inte när markören står i ett textfält.
+- Menyraden visar fas och tid kvar (t.ex. "Arbete 0:12"), annars ⏱. Klick visar fönstret.
+- Fönstret ligger överst medan ett pass pågår, eller alltid om du väljer Visa → Ligg alltid överst. Litet (420 × 780) och går att ändra storlek på.
+- Skärmen hålls tänd under passet (`powerSaveBlocker`), timern stryps inte när fönstret ligger bakom (`backgroundThrottling: false`) och ljudet kräver inget första klick.
+- Stäng fönstret = göm. Appen lever kvar i menyraden; avsluta med ⌘Q eller menyradens Avsluta.
+
+**Nackdelar**
+- *Storlek:* appen är runt 250–300 MB installerad (en hel Chromium följer med), dmg:n runt 100 MB, för en webbapp på under 1 MB.
+- *Uppdateringar:* ingen automatisk uppdatering. Ny version = `git pull` + `npm run mac:build` + dra in appen i Program igen. Utan Developer ID kan Gatekeeper fråga igen efter varje ny build, och macOS kan be om behörigheter på nytt.
+- *Timern är bunden till enheten:* ett pågående pass finns bara i Mac-appen (dess egen localStorage, skild från webbläsarens), och följer inte med till telefonen. Planen synkas som vanligt.
+- *Inloggning:* Mac-appen har en egen inloggning (egen lagring), även om du är inloggad i webbläsaren.
+- Supabase-uppgifterna bakas in vid bygget. Byter du projekt måste appen byggas om.
+
 ## Hur det hänger ihop
 
 **Lokalt först.** Skärmen läser alltid ur `localStorage` (`src/lib/store.ts`). Ändringar sparas direkt och skickas till Supabase i bakgrunden. Det som ändrats på andra enheter hämtas med `server_ts > senast hämtat`, så egress hålls nere. Hämtningen är sidindelad (Supabase kapar tyst svar vid 1 000 rader).

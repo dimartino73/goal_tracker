@@ -1,0 +1,32 @@
+{
+  "name": "dagraknare-desktop",
+  "productName": "Dagräknare",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dagräknare som Mac-app (Electron). Laddar webbappen från web/ som lokala filer.",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac --arm64",
+    "dist:x64": "electron-builder --mac --x64"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.dagraknare.desktop",
+    "productName": "Dagräknare",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": ["main.cjs", "preload.cjs", "web/**/*", "package.json"],
+    "mac": {
+      "target": ["dmg"],
+      "category": "public.app-category.healthcare-fitness",
+      "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false
+    },
+    "dmg": { "title": "Dagräknare" }
+  }
+}

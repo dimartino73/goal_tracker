@@ -48,6 +48,14 @@ function setRun(next: Run | null) {
   persist();
 }
 
+export const getTimerRun = () => run;
+
+/** Lyssnare utanför React (Mac-appens menyrad). Returnerar en avregistrering. */
+export function subscribeTimerRun(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => { listeners.delete(cb); };
+}
+
 export function useTimerRun(): { run: Run | null; now: number } {
   return useSyncExternalStore(
     (cb) => { listeners.add(cb); return () => { listeners.delete(cb); }; },
@@ -153,6 +161,28 @@ export function resumeRun() {
   startTicking();
   tick();
   emit();
+}
+
+/**
+ * Hoppar till nästa (+1) eller föregående (−1) fas. Bakåt går först till början av
+ * den aktuella fasen om mer än 2 s har gått av den. Hoppet görs genom att flytta
+ * paussumman, så att "förfluten" visar planens tid, inte väggklockan.
+ */
+export function skipRun(dir: 1 | -1) {
+  if (!run || run.finishedAt !== null) return;
+  const now = Date.now();
+  const e = elapsedSec(run, now);
+  const info = phaseAt(run.plan, e, segs);
+  if (info.index < 0) return;
+  let target: number;
+  if (dir > 0) target = info.seg!.start + info.seg!.len;
+  else if (e - info.seg!.start > 2 || info.index === 0) target = info.seg!.start;
+  else target = segs[info.index - 1].start;
+  const ref = run.pausedAt ?? now;
+  setRun({ ...run, pausedMs: ref - run.startedAt - target * 1000 });
+  seekCues(target);
+  frame = -1;
+  if (run.pausedAt === null) tick(); else emit(now);
 }
 
 /** Avbryter eller stänger passet. Ingenting sparas och dagen registreras inte. */

@@ -10,7 +10,11 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:db": "node supabase/tests/db.test.mjs",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "mac:web": "vite build --mode electron --outDir desktop/web --emptyOutDir",
+    "mac:install": "npm --prefix desktop install",
+    "mac:dev": "npm run mac:web && npm --prefix desktop start",
+    "mac:build": "npm run mac:web && npm --prefix desktop run dist"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.1.0",
