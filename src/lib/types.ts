@@ -1,4 +1,5 @@
 import type { GoalMode, Status } from "./stats";
+import type { TimerPlan } from "./timer";
 
 export interface Habit {
   id: string;
@@ -17,6 +18,8 @@ export interface Habit {
   description: string;
   /** Timme då dygnet byter (0–6). 3 betyder att 00:00–02:59 räknas som gårdagen. */
   rolloverHour: number;
+  /** Valfri plan för intervalltimern. null = ingen timer. Ett pass registrerar aldrig dagen. */
+  timerPlan: TimerPlan | null;
   archived: boolean;
   createdAt: string;
   /** Klientens ändringstid (ISO). Nyast vinner vid synk. */
