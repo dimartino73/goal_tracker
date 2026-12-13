@@ -68,12 +68,14 @@ cp .env.example .env    # samma VITE_SUPABASE_URL och VITE_SUPABASE_ANON_KEY som
 npm install
 npm run mac:install     # Electron + electron-builder i desktop/
 npm run mac:dev         # bygger webben och startar appen
-npm run mac:build       # bygger desktop/release/Dagräknare-<version>-arm64.dmg och mac-arm64/Dagräknare.app
+npm run mac:build       # bygger desktop/release/Dagraknare-<version>-arm64.dmg och mac-arm64/Dagraknare.app
 ```
 
 Intel-Mac: `npm run mac:web && npm --prefix desktop run dist:x64`.
 
-**Signering:** ingen Developer ID, ingen notarisering. Appen ad-hoc-signeras (`identity: "-"`), vilket krävs för att arm64-appar ska starta alls. Första gången: högerklicka på appen → Öppna (eller Systeminställningar → Integritet och säkerhet → Öppna ändå). Kontroll: `codesign -dv --verbose=2 "desktop/release/mac-arm64/Dagräknare.app"` ska visa `Signature=adhoc`.
+**Filnamnet är `Dagraknare.app` utan ä, med flit.** Med "ä" i appens filnamn kraschade Electron 45 direkt vid start (SIGTRAP i ElectronMain), trolig orsak att ä lagras olika i filnamn (NFD) och Info.plist (NFC). Finder och Dock visar ändå "Dagräknare" via `CFBundleDisplayName`. Byt inte tillbaka utan att provstarta.
+
+**Signering:** ingen Developer ID, ingen notarisering. Appen ad-hoc-signeras (`identity: "-"`), vilket krävs för att arm64-appar ska starta alls. Första gången: högerklicka på appen → Öppna (eller Systeminställningar → Integritet och säkerhet → Öppna ändå). Kontroll: `codesign -dv --verbose=2 desktop/release/mac-arm64/Dagraknare.app` ska visa `Signature=adhoc`.
 
 **Skillnader mot webben**
 - Kortkommandon under ett pass: mellanslag = paus/fortsätt, ← / → = föregående/nästa fas, Esc = avsluta (frågar om passet pågått mer än 10 s). Inte när markören står i ett textfält.
@@ -83,7 +85,7 @@ Intel-Mac: `npm run mac:web && npm --prefix desktop run dist:x64`.
 - Stäng fönstret = göm. Appen lever kvar i menyraden; avsluta med ⌘Q eller menyradens Avsluta.
 
 **Nackdelar**
-- *Storlek:* appen är runt 250–300 MB installerad (en hel Chromium följer med), dmg:n runt 100 MB, för en webbapp på under 1 MB.
+- *Storlek:* appen är 258 MB installerad och dmg:n 114 MB (uppmätt med Electron 45.7.0), eftersom en hel Chromium följer med. Själva webbappen är under 1 MB.
 - *Uppdateringar:* ingen automatisk uppdatering. Ny version = `git pull` + `npm run mac:build` + dra in appen i Program igen. Utan Developer ID kan Gatekeeper fråga igen efter varje ny build, och macOS kan be om behörigheter på nytt.
 - *Timern är bunden till enheten:* ett pågående pass finns bara i Mac-appen (dess egen localStorage, skild från webbläsarens), och följer inte med till telefonen. Planen synkas som vanligt.
 - *Inloggning:* Mac-appen har en egen inloggning (egen lagring), även om du är inloggad i webbläsaren.
