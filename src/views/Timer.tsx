@@ -1,10 +1,30 @@
 import type { Habit } from "../lib/types";
 import { describePlan, fmtClock, PHASE_LABEL, totalLine, totalSeconds } from "../lib/timer";
 import { elapsedSec, endRun, pauseRun, resumeRun, runInfo, startRun, useTimerRun } from "../lib/timerRun";
+import { haptic } from "../lib/haptic";
+import type { ReactNode } from "react";
 
 // Timern är helt skild från dagens status: inget här importerar eller anropar setDay/setCount.
 
 const clockTime = (ms: number) => new Date(ms).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+
+/** Ring som i iOS-klockans timer: tömmer sig medan fasen pågår. `left` är 0–1. */
+function Ring({ left, children }: { left: number; children: ReactNode }) {
+  const pct = Math.max(0, Math.min(1, left)) * 100;
+  return (
+    <div className="ring">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle className="ring-track" cx="50" cy="50" r="47" pathLength={100} />
+        <circle className="ring-fill" cx="50" cy="50" r="47" pathLength={100} strokeDasharray={`${pct} 100`} />
+      </svg>
+      <div className="ring-in">{children}</div>
+    </div>
+  );
+}
+
+const Bell = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 00-6 6v4l-2 3h16l-2-3V9a6 6 0 00-6-6zM10 19a2 2 0 004 0" /></svg>
+);
 
 /** Timern på vanans Idag-sida: startkort, pågående pass eller "Pass klart". */
 export function TimerCard({ habit }: { habit: Habit }) {
@@ -18,8 +38,8 @@ export function TimerCard({ habit }: { habit: Habit }) {
       <div className="card">
         <div className="tickhead"><span>Timer</span><b>{fmtClock(totalSeconds(habit.timerPlan))}</b></div>
         <p className="sub" style={{ margin: "0 0 10px" }}>{describePlan(habit.timerPlan)}<br />{totalLine(habit.timerPlan)}</p>
-        <button type="button" className="btn ghost block" disabled={Boolean(busy)} onClick={() => startRun(habit.id, habit.timerPlan!)}>
-          ▶ Starta passet
+        <button type="button" className="btn block" disabled={Boolean(busy)} onClick={() => { haptic(); startRun(habit.id, habit.timerPlan!); }}>
+          Starta passet
         </button>
         {busy && <p className="sub" style={{ margin: "8px 0 0" }}>Ett annat pass pågår. <a href={`#/h/${run!.habitId}`}>Gå till det</a></p>}
       </div>
@@ -30,10 +50,12 @@ export function TimerCard({ habit }: { habit: Habit }) {
   if (mine.finishedAt !== null) {
     return (
       <div className="card timer-run done" role="status">
-        <div className="timer-phase">Pass klart</div>
-        <div className="timer-clock num">{fmtClock(total)}</div>
-        <p className="sub" style={{ margin: "0 0 12px" }}>total tid</p>
-        <button type="button" className="btn ghost block" onClick={endRun}>Stäng</button>
+        <Ring left={1}>
+          <div className="timer-phase">Pass klart</div>
+          <div className="timer-clock">{fmtClock(total)}</div>
+          <div className="timer-end">total tid</div>
+        </Ring>
+        <button type="button" className="btn ghost block" onClick={() => { haptic(); endRun(); }}>Stäng</button>
       </div>
     );
   }
@@ -50,30 +72,35 @@ export function TimerCard({ habit }: { habit: Habit }) {
     : `${p.sets > 1 ? `Set ${seg.set} av ${p.sets} · ` : ""}Rond ${seg.round} av ${p.rounds}`;
 
   function end() {
+    haptic();
     if (elapsed < 10 || window.confirm("Avsluta passet? Ingenting sparas.")) endRun();
   }
 
   return (
-    <div className={`card timer-run ${seg.phase}`}>
-      <div className="timer-phase">
-        {paused ? "Pausad" : PHASE_LABEL[seg.phase]}
+    <div className={`card timer-run ${seg.phase}${paused ? " paused" : ""}`}>
+      <Ring left={1 - segPct / 100}>
+        <div className="timer-phase">
+          {paused ? "Pausad" : PHASE_LABEL[seg.phase]}
+        </div>
+        <div className="timer-clock" role="timer" aria-label={`${PHASE_LABEL[seg.phase]}, ${Math.ceil(info.remaining)} sekunder kvar`}>
+          {fmtClock(info.remaining, true)}
+        </div>
+        <div className="timer-end" title={paused ? "sluttid om du fortsätter nu" : "beräknad sluttid"}>
+          <Bell />{clockTime(endAt)}
+        </div>
         {seg.last && !paused && <span className="timer-last">Sista ronden</span>}
-      </div>
-      <div className="timer-clock num" role="timer" aria-label={`${PHASE_LABEL[seg.phase]}, ${Math.ceil(info.remaining)} sekunder kvar`}>
-        {fmtClock(info.remaining, true)}
-      </div>
-      <div className="timer-seg"><span style={{ width: `${segPct}%` }} /></div>
-      <div className="timer-where">{where}</div>
-      <div className="timer-stats">
-        <div><b className="num">{fmtClock(elapsed)}</b><span>förfluten</span></div>
-        <div><b className="num">{fmtClock(info.totalLeft, true)}</b><span>kvar totalt</span></div>
-        <div><b className="num">{clockTime(endAt)}</b><span>{paused ? "sluttid om du fortsätter nu" : "beräknad sluttid"}</span></div>
-      </div>
+      </Ring>
       <div className="timer-btns">
+        <button type="button" className="round cancel" onClick={end}>Avsluta</button>
         {paused
-          ? <button type="button" className="btn" onClick={resumeRun}>▶ Fortsätt</button>
-          : <button type="button" className="btn ghost" onClick={pauseRun}>❚❚ Paus</button>}
-        <button type="button" className="btn danger" onClick={end}>Avsluta</button>
+          ? <button type="button" className="round go" onClick={() => { haptic(); resumeRun(); }}>Fortsätt</button>
+          : <button type="button" className="round pause" onClick={() => { haptic(); pauseRun(); }}>Paus</button>}
+      </div>
+      <div className="list timer-stats">
+        <div className="row"><span>Var</span><b>{where}</b></div>
+        <div className="row"><span>Förfluten</span><b className="num">{fmtClock(elapsed)}</b></div>
+        <div className="row"><span>Kvar totalt</span><b className="num">{fmtClock(info.totalLeft, true)}</b></div>
+        <div className="row"><span>{paused ? "Sluttid om du fortsätter nu" : "Beräknad sluttid"}</span><b className="num">{clockTime(endAt)}</b></div>
       </div>
     </div>
   );
@@ -88,7 +115,7 @@ export function TimerPill({ habit }: { habit: Habit }) {
   if (!info.seg) return null;
   return (
     <a className="timer-pill" href={`#/h/${habit.id}`}>
-      ⏱ {run.pausedAt !== null ? "Pausad" : PHASE_LABEL[info.seg.phase]} {fmtClock(info.remaining, true)} · {fmtClock(info.totalLeft, true)} kvar
+      <span className="dot" />{run.pausedAt !== null ? "Pausad" : PHASE_LABEL[info.seg.phase]} {fmtClock(info.remaining, true)} · {fmtClock(info.totalLeft, true)} kvar
     </a>
   );
 }

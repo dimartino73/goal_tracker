@@ -17,8 +17,6 @@
     "mac:build": "npm run mac:web && npm --prefix desktop run dist"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.1.0",
-    "@fontsource/instrument-sans": "^5.1.0",
     "@supabase/supabase-js": "^2.98.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

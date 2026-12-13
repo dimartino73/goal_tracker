@@ -26,7 +26,7 @@ function createWindow() {
     minHeight: 480,
     resizable: true,
     title: "Dagräknare",
-    backgroundColor: "#e9eeeb",
+    backgroundColor: "#f2f2f7",
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),

@@ -1,8 +1,5 @@
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
-import "@fontsource-variable/bricolage-grotesque/wght.css";
-import "@fontsource/instrument-sans/400.css";
-import "@fontsource/instrument-sans/600.css";
 import App from "./App";
 import { initDesktop } from "./lib/desktop";
 import "./styles.css";
