@@ -6,6 +6,7 @@ import { setCount, setDay, toDayMap, useStore, useSyncInfo } from "../lib/store"
 import type { Habit } from "../lib/types";
 import { celebrate } from "../lib/celebrate";
 import { APP_BUILD, APP_VERSION } from "../lib/update";
+import { haptic } from "../lib/haptic";
 
 export function Icon({ name }: { name: "back" | "plus" | "gear" | "edit" }) {
   const d = {
@@ -77,7 +78,7 @@ export function DayControl({ habit, day, count, big }: { habit: Habit; day: stri
     const done = count >= 1;
     return (
       <button type="button" className={`btn block ${done ? "on" : ""}`} style={style} aria-pressed={done}
-        onClick={() => { if (!done) celebrate(habit.color); setDay(habit.id, day, done ? "none" : "done"); }}>
+        onClick={() => { haptic(); if (!done) celebrate(habit.color); setDay(habit.id, day, done ? "none" : "done"); }}>
         {done ? "✓ Klart idag (tryck för att ångra)" : "Klarade idag"}
       </button>
     );
@@ -92,15 +93,15 @@ export function DayControl({ habit, day, count, big }: { habit: Habit; day: stri
             {Array.from({ length: target }, (_, i) => (
               <button key={i} type="button" aria-label={`Sätt till ${i + 1}`} aria-pressed={i < count}
                 style={i < count ? { background: done ? habit.color : "var(--part)", borderColor: done ? habit.color : "var(--part)" } : undefined}
-                onClick={() => { const n = i + 1 === count ? i : i + 1; if (count < target && n >= target) celebrate(habit.color); setCount(habit.id, day, n); }} />
+                onClick={() => { haptic(); const n = i + 1 === count ? i : i + 1; if (count < target && n >= target) celebrate(habit.color); setCount(habit.id, day, n); }} />
             ))}
           </div>
         : <Bar pct={pct} color={habit.color} />}
     <div className="counter">
       <button type="button" className="btn ghost" aria-label="Ta bort en gång" disabled={count <= 0}
-        onClick={() => setCount(habit.id, day, count - 1)}>−</button>
+        onClick={() => { haptic(); setCount(habit.id, day, count - 1); }}>−</button>
       <button type="button" className={`btn ${done ? "on" : ""}`} style={style} aria-label={`Lägg till en gång, ${count} av ${target} idag`}
-        onClick={() => { if (count + 1 === target) celebrate(habit.color); setCount(habit.id, day, count + 1); }}>
+        onClick={() => { haptic(); if (count + 1 === target) celebrate(habit.color); setCount(habit.id, day, count + 1); }}>
         {done ? "✓ " : "+1  "}<span className="num">{count}/{target}</span>{done ? " klart idag" : " idag"}
       </button>
     </div>

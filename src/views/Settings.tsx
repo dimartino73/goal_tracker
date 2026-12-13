@@ -7,7 +7,8 @@ import { celebrate, getPrefs, playSound, setPrefs, SOUNDS, type Prefs, type Soun
 import { checkForUpdate, forceReload } from "../lib/update";
 import { getTimerPrefs, scheduleCue, setTimerPrefs, SIGNAL_PACKS, type SignalPack, type TimerPrefs } from "../lib/timerSound";
 import { unlockAudio } from "../lib/audio";
-import { Icon, SyncBadge, VersionTag } from "./parts";
+import { SyncBadge, VersionTag } from "./parts";
+import { Screen } from "./Screen";
 
 /** Fyller i de fyra värdena överst i widget-skriptet. */
 export function buildWidgetScript(token: string): string {
@@ -61,25 +62,23 @@ export default function Settings({ email }: { email: string }) {
   }
 
   return (
-    <main className="shell">
-      <div className="topbar">
-        <a className="iconbtn" href="#/" aria-label="Tillbaka"><Icon name="back" /></a>
-        <h1>Inställningar</h1>
-      </div>
+    <Screen title="Inställningar" large tab="installningar">
 
-      <section className="card stack">
-        <h2 className="h3" style={{ margin: 0 }}>Konto och synk</h2>
+      <section className="group">
+        <h2 className="group-h">Konto och synk</h2>
+        <div className="card stack">
         <div className="sub">Inloggad som {email}</div>
         <div><SyncBadge /></div>
         {info.status === "error" && info.message && <div className="error">{info.message}</div>}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button className="btn ghost" onClick={() => void sync()}>Synka nu</button>
-          <button className="btn ghost" onClick={() => void supabase?.auth.signOut()}>Logga ut</button>
+          <button className="btn ghost danger-text" onClick={() => void supabase?.auth.signOut()}>Logga ut</button>
         </div>
-      </section>
+      </div></section>
 
-      <section className="card stack">
-        <h2 className="h3" style={{ margin: 0 }}>Version och uppdatering</h2>
+      <section className="group">
+        <h2 className="group-h">Version och uppdatering</h2>
+        <div className="card stack">
         <VersionTag />
         <button className="btn" onClick={async () => {
           setUpd("Söker …");
@@ -88,12 +87,14 @@ export default function Settings({ email }: { email: string }) {
         }}>Sök efter uppdatering</button>
         {upd && <div className="notice" role="status">{upd}</div>}
         <button className="link" style={{ alignSelf: "flex-start" }} onClick={() => { if (window.confirm("Rensa appens cache och ladda om? Dina vanor ligger kvar.")) void forceReload(); }}>Hänger appen på en gammal version? Rensa cache och ladda om</button>
-      </section>
+      </div></section>
 
-      <section className="card stack">
-        <h2 className="h3" style={{ margin: 0 }}>Firande</h2>
-        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <input type="checkbox" checked={prefs.confetti} onChange={(e) => updatePrefs({ confetti: e.target.checked })} /> Konfetti när en dag blir klarad
+      <section className="group">
+        <h2 className="group-h">Firande</h2>
+        <div className="card stack">
+        <label className="switch-row">
+          <span>Konfetti när en dag blir klarad</span>
+          <input type="checkbox" className="switch" checked={prefs.confetti} onChange={(e) => updatePrefs({ confetti: e.target.checked })} />
         </label>
         <div className="field">
           <label htmlFor="snd">Ljud</label>
@@ -103,12 +104,13 @@ export default function Settings({ email }: { email: string }) {
           <span className="hint">Gäller bara den här enheten. Ljudfilerna är fria (CC0).</span>
         </div>
         <button type="button" className="btn ghost" onClick={() => celebrate("#1c7c5d")}>Prova firandet</button>
-      </section>
+      </div></section>
 
       <TimerSettings />
 
-      <section className="card stack">
-        <h2 className="h3" style={{ margin: 0 }}>Widget för hemskärmen</h2>
+      <section className="group">
+        <h2 className="group-h">Widget för hemskärmen</h2>
+        <div className="card stack">
         <p style={{ margin: 0 }}>Widgeten körs av appen Scriptable (gratis i App Store). Den visar dina vanor men kan inte bocka av en dag. Det gör du här i appen.</p>
         {token === undefined && <p className="sub">Hämtar …</p>}
         {token === null && (
@@ -143,13 +145,14 @@ export default function Settings({ email }: { email: string }) {
         )}
         {msg && <div className="notice" role="status">{msg}</div>}
         {err && <div className="error" role="alert">{err}</div>}
-      </section>
+      </div></section>
 
-      <section className="card stack">
-        <h2 className="h3" style={{ margin: 0 }}>Lägg appen på hemskärmen</h2>
+      <section className="group">
+        <h2 className="group-h">Lägg appen på hemskärmen</h2>
+        <div className="card stack">
         <p style={{ margin: 0 }}>Öppna sidan i Safari, tryck på Dela och välj <b>Lägg till på hemskärmen</b>. Då startar den som en egen app och fungerar utan nät.</p>
-      </section>
-    </main>
+      </div></section>
+    </Screen>
   );
 }
 
@@ -162,8 +165,9 @@ function TimerSettings() {
     scheduleCue("work", 0); scheduleCue("pip", 1.2); scheduleCue("pip", 1.7); scheduleCue("rest", 2.4); scheduleCue("workLast", 3.6);
   }
   return (
-    <section className="card stack">
-      <h2 className="h3" style={{ margin: 0 }}>Intervalltimer</h2>
+    <section className="group">
+        <h2 className="group-h">Intervalltimer</h2>
+        <div className="card stack">
       <div className="field">
         <label htmlFor="tvol">Volym för signaler: {tp.volume} %</label>
         <input id="tvol" type="range" min={0} max={100} step={5} value={tp.volume} onChange={(e) => update({ volume: Number(e.target.value) })} />
@@ -176,6 +180,6 @@ function TimerSettings() {
         <span className="hint">Gäller bara den här enheten. Arbete = stigande tvåton (sista ronden tre toner), vila = fallande ton, pip de sista 3 sekunderna. Klart = firandeljudet ovan.</span>
       </div>
       <button type="button" className="btn ghost" onClick={preview}>Provlyssna</button>
-    </section>
+    </div></section>
   );
 }

@@ -5,7 +5,7 @@ import { todayFor } from "../lib/dates";
 import { HABIT_COLORS, HABIT_ICONS } from "../lib/types";
 import type { GoalMode } from "../lib/stats";
 import { DEFAULT_PLAN, fitRounds, fmtClock, PLAN_LIMITS, planError, presetOf, PRESETS, totalLine, type TimerPlan } from "../lib/timer";
-import { Icon } from "./parts";
+import { NavLink, Screen } from "./Screen";
 
 const ROLLOVER = [
   [0, "Midnatt (standard)"], [1, "01:00"], [2, "02:00"], [3, "03:00"], [4, "04:00"], [5, "05:00"], [6, "06:00"],
@@ -37,6 +37,8 @@ export default function HabitForm({ id }: { id?: string }) {
   const [fitMin, setFitMin] = useState("");
   const [fitNote, setFitNote] = useState("");
   const [error, setError] = useState("");
+  // Spara-knappen sitter i navigeringsraden och felet visas överst, så scrolla dit.
+  const fail = (m: string) => { setError(m); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   const plan = Object.fromEntries(Object.entries(pf).map(([k, v]) => [k, Number(v)])) as unknown as TimerPlan;
   const planErr = timerOn ? planError(plan) : "";
@@ -55,15 +57,15 @@ export default function HabitForm({ id }: { id?: string }) {
   function submit(e: FormEvent) {
     e.preventDefault();
     const g = Number(goal);
-    if (!name.trim()) return setError("Ge vanan ett namn.");
-    if (!Number.isInteger(g) || g < 1 || g > 10000) return setError("Målet ska vara ett heltal mellan 1 och 10 000 dagar.");
+    if (!name.trim()) return fail("Ge vanan ett namn.");
+    if (!Number.isInteger(g) || g < 1 || g > 10000) return fail("Målet ska vara ett heltal mellan 1 och 10 000 dagar.");
     const dt = Number(dailyTarget);
-    if (!Number.isInteger(dt) || dt < 1 || dt > 100) return setError("Antal gånger per dag ska vara ett heltal mellan 1 och 100.");
+    if (!Number.isInteger(dt) || dt < 1 || dt > 100) return fail("Antal gånger per dag ska vara ett heltal mellan 1 och 100.");
     const wt = Number(weeklyTarget);
-    if (!Number.isInteger(wt) || wt < 1 || wt > 7) return setError("Antal dagar per vecka ska vara ett heltal mellan 1 och 7.");
-    if (!startDate) return setError("Välj ett startdatum.");
-    if (startDate > todayFor(rolloverHour)) return setError("Startdatumet kan inte ligga i framtiden.");
-    if (planErr) return setError(`Timer: ${planErr}`);
+    if (!Number.isInteger(wt) || wt < 1 || wt > 7) return fail("Antal dagar per vecka ska vara ett heltal mellan 1 och 7.");
+    if (!startDate) return fail("Välj ett startdatum.");
+    if (startDate > todayFor(rolloverHour)) return fail("Startdatumet kan inte ligga i framtiden.");
+    if (planErr) return fail(`Timer: ${planErr}`);
     const timerPlan = timerOn ? plan : null;
     const input = { name: name.trim().slice(0, 60), startDate, goal: g, goalMode, color, rolloverHour, dailyTarget: dt, weeklyTarget: wt, icon, description: description.trim().slice(0, 200), timerPlan };
     if (editing && id) { updateHabit(id, input); go(`/h/${id}`); }
@@ -86,12 +88,11 @@ export default function HabitForm({ id }: { id?: string }) {
   const back = editing && id ? `#/h/${id}` : "#/";
 
   return (
-    <main className="shell">
-      <div className="topbar">
-        <a className="iconbtn" href={back} aria-label="Tillbaka"><Icon name="back" /></a>
-        <h1>{editing ? "Redigera vana" : "Ny vana"}</h1>
-      </div>
-      <form className="card stack" onSubmit={submit}>
+    <Screen title={editing ? "Redigera vana" : "Ny vana"}
+      left={<NavLink href={back}>Avbryt</NavLink>}
+      right={<button type="submit" form="habit-form" className="nav-btn strong">{editing ? "Spara" : "Lägg till"}</button>}>
+      {error && <div className="error" role="alert">{error}</div>}
+      <form id="habit-form" className="form-ios" onSubmit={submit}>
         <div className="field">
           <label htmlFor="name">Namn</label>
           <input id="name" type="text" maxLength={60} placeholder="t.ex. Alkoholfri" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!editing} />
@@ -156,10 +157,10 @@ export default function HabitForm({ id }: { id?: string }) {
         <details className="fold" open={Boolean(existing?.timerPlan)}>
           <summary>Timer <small>{timerOn ? "på" : "av"}</small></summary>
           <div className="stack" style={{ marginTop: 12 }}>
-            <div className="seg" role="group" aria-label="Intervalltimer">
-              <button type="button" aria-pressed={!timerOn} onClick={() => setTimerOn(false)}>Av</button>
-              <button type="button" aria-pressed={timerOn} onClick={() => setTimerOn(true)}>På</button>
-            </div>
+            <label className="switch-row">
+              <span>Intervalltimer</span>
+              <input type="checkbox" className="switch" checked={timerOn} onChange={(e) => setTimerOn(e.target.checked)} />
+            </label>
             <span className="hint">
               Intervalltimer för träning i pass, startas från Idag-sidan. Timern är helt skild från dagens status: ett färdigt pass registrerar inte vanan. Det gör du själv med den vanliga knappen. Bara planen sparas och synkas.
             </span>
@@ -224,11 +225,9 @@ export default function HabitForm({ id }: { id?: string }) {
           </select>
           <span className="hint">Loggar du ofta efter midnatt? Välj 03:00 så räknas tiden fram till dess som gårdagen. Widgeten följer samma inställning.</span>
         </div>
-        {error && <div className="error" role="alert">{error}</div>}
-        <button className="btn block">{editing ? "Spara" : "Skapa vana"}</button>
       </form>
-      {editing && <button className="btn danger block" onClick={archive}>Arkivera vanan</button>}
-    </main>
+      {editing && <div className="card list"><button type="button" className="row-btn danger" onClick={archive}>Arkivera vanan</button></div>}
+    </Screen>
   );
 }
 
