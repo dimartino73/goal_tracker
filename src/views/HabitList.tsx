@@ -3,6 +3,7 @@ import { activeHabits, archivedHabits, updateHabit, useStore } from "../lib/stor
 import { go } from "../lib/hooks";
 import type { Habit } from "../lib/types";
 import { Bar, DayControl, HabitName, Icon, Strip, SyncBadge, useHabitStats } from "./parts";
+import { Screen } from "./Screen";
 
 function HabitCard({ habit }: { habit: Habit }) {
   const { today, days, stats, progress, left, pct, unit, count } = useHabitStats(habit);
@@ -11,7 +12,7 @@ function HabitCard({ habit }: { habit: Habit }) {
       <a href={`#/h/${habit.id}`} className="habit" style={{ textDecoration: "none", color: "inherit" }}>
         <div className="row1">
           <span className="name"><HabitName habit={habit} /></span>
-          <span className="sub">mål {habit.goal}</span>
+          <span className="sub chev">mål {habit.goal}</span>
         </div>
         {habit.description && <div className="habit-desc">{habit.description}</div>}
         <div>
@@ -34,13 +35,9 @@ export default function HabitList() {
   const [showArchived, setShowArchived] = useState(false);
 
   return (
-    <main className="shell">
-      <div className="topbar">
-        <h1>Dagräknare</h1>
-        <a className="iconbtn" href="#/ny" aria-label="Ny vana"><Icon name="plus" /></a>
-        <a className="iconbtn" href="#/installningar" aria-label="Inställningar"><Icon name="gear" /></a>
-      </div>
-      <div><SyncBadge /></div>
+    <Screen title="Dagräknare" large tab="vanor"
+      right={<a className="nav-icon" href="#/ny" aria-label="Ny vana"><Icon name="plus" /></a>}>
+      <div className="under-title"><SyncBadge /></div>
 
       {habits.length === 0 ? (
         <div className="card empty">
@@ -65,6 +62,6 @@ export default function HabitList() {
           ))}
         </section>
       )}
-    </main>
+    </Screen>
   );
 }
