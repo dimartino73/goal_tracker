@@ -64,6 +64,7 @@ export function SyncBadge() {
   else if (info.status === "syncing") { text = "Synkar …"; cls = "busy"; }
   else if (info.status === "error") { text = "Synk misslyckades"; cls = "warn"; }
   else if (info.status === "idle") { text = "Ej synkad än"; cls = "busy"; }
+  else if (info.at) text = `Synkad ${new Date(info.at).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`;
   return <span className={`sync ${cls}`} title={info.message}><i />{text}</span>;
 }
 

@@ -40,9 +40,13 @@ export default function App() {
     if (!uid) return;
     const visible = () => { if (document.visibilityState === "visible") void sync(); };
     const online = () => scheduleSync(200);
+    // Fönster som ligger öppet bakom andra (Mac-appen) får ingen visibilitychange: synka även vid fokus och varje minut.
+    const focus = () => void sync();
+    const every = setInterval(() => { if (navigator.onLine) void sync(); }, 60_000);
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("online", online);
-    return () => { document.removeEventListener("visibilitychange", visible); window.removeEventListener("online", online); };
+    window.addEventListener("focus", focus);
+    return () => { clearInterval(every); document.removeEventListener("visibilitychange", visible); window.removeEventListener("online", online); window.removeEventListener("focus", focus); };
   }, [uid]);
 
   if (!configured) {
