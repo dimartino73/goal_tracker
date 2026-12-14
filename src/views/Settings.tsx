@@ -4,9 +4,11 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from "../lib/supabase";
 import { sync, useSyncInfo } from "../lib/store";
 import { copyText } from "../lib/hooks";
 import { celebrate, getPrefs, playSound, setPrefs, SOUNDS, type Prefs, type SoundKind } from "../lib/celebrate";
+import { checkForUpdate, forceReload } from "../lib/update";
+import { isDesktop } from "../lib/desktop";
 import { getTimerPrefs, scheduleCue, setTimerPrefs, SIGNAL_PACKS, type SignalPack, type TimerPrefs } from "../lib/timerSound";
 import { unlockAudio } from "../lib/audio";
-import { SyncBadge } from "./parts";
+import { SyncBadge, VersionTag } from "./parts";
 import { Screen } from "./Screen";
 
 /** Fyller i de fyra värdena överst i widget-skriptet. */
@@ -23,6 +25,7 @@ export default function Settings({ email }: { email: string }) {
   const [token, setToken] = useState<string | null | undefined>(undefined);
   const [prefs, setPrefsState] = useState<Prefs>(getPrefs);
   const updatePrefs = (p: Partial<Prefs>) => { setPrefs(p); setPrefsState(getPrefs()); };
+  const [upd, setUpd] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [confirmRotate, setConfirmRotate] = useState(false);
@@ -75,6 +78,21 @@ export default function Settings({ email }: { email: string }) {
       </div></section>
 
       <section className="group">
+        <h2 className="group-h">Version och uppdatering</h2>
+        <div className="card stack">
+        <VersionTag />
+        {isDesktop() ? <p className="sub" style={{ margin: 0 }}>Mac-appen uppdateras genom att bygga om den.</p> : (<>
+        <button className="btn" onClick={async () => {
+          setUpd("Söker …");
+          const r = await checkForUpdate();
+          setUpd(r === "updating" ? "Ny version hittad, laddar om …" : r === "current" ? "Du har redan den senaste versionen." : r === "offline" ? "Du är offline." : "Kunde inte söka just nu. Försök igen.");
+        }}>Sök efter uppdatering</button>
+        {upd && <div className="notice" role="status">{upd}</div>}
+        <button className="link" style={{ alignSelf: "flex-start" }} onClick={() => { if (window.confirm("Rensa appens cache och ladda om? Dina vanor ligger kvar.")) void forceReload(); }}>Hänger appen på en gammal version? Rensa cache och ladda om</button>
+        </>)}
+      </div></section>
+
+      <section className="group">
         <h2 className="group-h">Firande</h2>
         <div className="card stack">
         <label className="switch-row">
@@ -86,7 +104,7 @@ export default function Settings({ email }: { email: string }) {
           <select id="snd" value={prefs.sound} onChange={(e) => { const sound = e.target.value as SoundKind; updatePrefs({ sound }); playSound(sound); }}>
             {SOUNDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
-          <span className="hint">Gäller bara den här enheten. Ljudet spelas när du provar det och när en dag blir klarad.</span>
+          <span className="hint">Gäller bara den här enheten. Ljudfilerna är fria (CC0).</span>
         </div>
         <button type="button" className="btn ghost" onClick={() => celebrate("#1c7c5d")}>Prova firandet</button>
       </div></section>

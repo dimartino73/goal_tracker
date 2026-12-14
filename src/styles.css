@@ -323,6 +323,8 @@ ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column;
 .ticks { display: flex; gap: 6px; margin-bottom: 10px; }
 .ticks button { flex: 1; height: 16px; max-width: 48px; border-radius: 99px; border: 0; background: var(--fill-2); padding: 0; transition: background .15s, transform .15s; }
 .ticks button[aria-pressed="true"] { transform: scaleY(1.15); }
+.legend i.p { background: transparent; border: 1.5px solid var(--part); }
+.version { text-align: center; font-size: 11px; color: var(--muted); padding: 12px 0 4px; }
 .tickhead { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 8px; color: var(--muted); }
 
 /* ---------- Intervalltimer (som iOS-klockans timer) ---------- */

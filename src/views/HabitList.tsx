@@ -2,7 +2,7 @@ import { useState } from "react";
 import { activeHabits, archivedHabits, updateHabit, useStore } from "../lib/store";
 import { go } from "../lib/hooks";
 import type { Habit } from "../lib/types";
-import { Bar, DayControl, HabitName, Icon, Strip, SyncBadge, useHabitStats } from "./parts";
+import { Bar, DayControl, HabitName, Icon, Strip, SyncBadge, VersionTag, useHabitStats } from "./parts";
 import { Screen } from "./Screen";
 
 function HabitCard({ habit }: { habit: Habit }) {
@@ -38,6 +38,7 @@ export default function HabitList() {
     <Screen title="Dagräknare" large tab="vanor"
       right={<a className="nav-icon" href="#/ny" aria-label="Ny vana"><Icon name="plus" /></a>}>
       <div className="under-title"><SyncBadge /></div>
+      <VersionTag />
 
       {habits.length === 0 ? (
         <div className="card empty">
