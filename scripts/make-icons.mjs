@@ -69,6 +69,8 @@ function write(name, size, opts) {
 write("icon-192.png", 192, { rounded: true, inset: 1 });
 write("icon-512.png", 512, { rounded: true, inset: 1 });
 write("icon-512-maskable.png", 512, { rounded: false, inset: 1.35 });
+// Mac-appen (desktop/): 1024 px med luft runt rutan, som andra Mac-ikoner.
+writeFileSync("desktop/build/icon.png", png(1024, painter(1024, { rounded: true, inset: 1.2 })));
 write("apple-touch-icon.png", 180, { rounded: false, inset: 1 });
 
 writeFileSync("public/icons/icon.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">

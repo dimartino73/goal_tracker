@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App";
+import { initDesktop } from "./lib/desktop";
 import "./styles.css";
 
 // Kollar efter en ny version var 30:e minut medan appen är öppen. Utan det
@@ -12,5 +13,8 @@ registerSW({
     setInterval(() => registration.update(), 30 * 60 * 1000);
   },
 });
+
+// Bara i Mac-appen: menyradstext och kortkommandon för timern. Gör inget i webbläsaren.
+initDesktop();
 
 createRoot(document.getElementById("root")!).render(<App />);
