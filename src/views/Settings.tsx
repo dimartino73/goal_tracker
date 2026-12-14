@@ -5,6 +5,7 @@ import { sync, useSyncInfo } from "../lib/store";
 import { copyText } from "../lib/hooks";
 import { celebrate, getPrefs, playSound, setPrefs, SOUNDS, type Prefs, type SoundKind } from "../lib/celebrate";
 import { checkForUpdate, forceReload } from "../lib/update";
+import { isDesktop } from "../lib/desktop";
 import { getTimerPrefs, scheduleCue, setTimerPrefs, SIGNAL_PACKS, type SignalPack, type TimerPrefs } from "../lib/timerSound";
 import { unlockAudio } from "../lib/audio";
 import { SyncBadge, VersionTag } from "./parts";
@@ -80,6 +81,7 @@ export default function Settings({ email }: { email: string }) {
         <h2 className="group-h">Version och uppdatering</h2>
         <div className="card stack">
         <VersionTag />
+        {isDesktop() ? <p className="sub" style={{ margin: 0 }}>Mac-appen uppdateras genom att bygga om den.</p> : (<>
         <button className="btn" onClick={async () => {
           setUpd("Söker …");
           const r = await checkForUpdate();
@@ -87,6 +89,7 @@ export default function Settings({ email }: { email: string }) {
         }}>Sök efter uppdatering</button>
         {upd && <div className="notice" role="status">{upd}</div>}
         <button className="link" style={{ alignSelf: "flex-start" }} onClick={() => { if (window.confirm("Rensa appens cache och ladda om? Dina vanor ligger kvar.")) void forceReload(); }}>Hänger appen på en gammal version? Rensa cache och ladda om</button>
+        </>)}
       </div></section>
 
       <section className="group">
