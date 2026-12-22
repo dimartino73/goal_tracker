@@ -2,6 +2,7 @@ import type { Habit } from "../lib/types";
 import { describePlan, fmtClock, PHASE_LABEL, totalLine, totalSeconds } from "../lib/timer";
 import { elapsedSec, endRun, pauseRun, resumeRun, runInfo, startRun, useTimerRun } from "../lib/timerRun";
 import { haptic } from "../lib/haptic";
+import { toggleTimerMuted, useTimerMuted } from "../lib/timerSound";
 import type { ReactNode } from "react";
 
 // Timern är helt skild från dagens status: inget här importerar eller anropar setDay/setCount.
@@ -26,6 +27,26 @@ const Bell = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 00-6 6v4l-2 3h16l-2-3V9a6 6 0 00-6-6zM10 19a2 2 0 004 0" /></svg>
 );
 
+const Speaker = ({ muted }: { muted: boolean }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 9h4l5-4v14l-5-4H4z" />
+    {muted ? <path d="M16 9l5 6M21 9l-5 6" /> : <path d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11" />}
+  </svg>
+);
+
+/** Ljud av/på för timern. Gäller den här enheten och sparas till nästa pass. */
+function MuteButton({ round }: { round?: boolean }) {
+  const muted = useTimerMuted();
+  const label = muted ? "Ljud av" : "Ljud på";
+  return (
+    <button type="button" className={round ? `round mute${muted ? " on" : ""}` : `mute-chip${muted ? " on" : ""}`}
+      aria-pressed={muted} aria-label={muted ? "Slå på timerns ljud" : "Stäng av timerns ljud"} title={label}
+      onClick={() => { haptic(); toggleTimerMuted(); }}>
+      <Speaker muted={muted} />{!round && <span>{label}</span>}
+    </button>
+  );
+}
+
 /** Timern på vanans Idag-sida: startkort, pågående pass eller "Pass klart". */
 export function TimerCard({ habit }: { habit: Habit }) {
   const { run, now } = useTimerRun();
@@ -37,6 +58,7 @@ export function TimerCard({ habit }: { habit: Habit }) {
     return (
       <div className="card">
         <div className="tickhead"><span>Timer</span><b>{fmtClock(totalSeconds(habit.timerPlan))}</b></div>
+        <div className="timer-idle-mute"><MuteButton /></div>
         <p className="sub" style={{ margin: "0 0 10px" }}>{describePlan(habit.timerPlan)}<br />{totalLine(habit.timerPlan)}</p>
         <button type="button" className="btn block" disabled={Boolean(busy)} onClick={() => { haptic(); startRun(habit.id, habit.timerPlan!); }}>
           Starta passet
@@ -92,6 +114,7 @@ export function TimerCard({ habit }: { habit: Habit }) {
       </Ring>
       <div className="timer-btns">
         <button type="button" className="round cancel" onClick={end}>Avsluta</button>
+        <MuteButton round />
         {paused
           ? <button type="button" className="round go" onClick={() => { haptic(); resumeRun(); }}>Fortsätt</button>
           : <button type="button" className="round pause" onClick={() => { haptic(); pauseRun(); }}>Paus</button>}
