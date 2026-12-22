@@ -6,7 +6,7 @@ import { copyText } from "../lib/hooks";
 import { celebrate, getPrefs, playSound, setPrefs, SOUNDS, type Prefs, type SoundKind } from "../lib/celebrate";
 import { checkForUpdate, forceReload } from "../lib/update";
 import { isDesktop } from "../lib/desktop";
-import { getTimerPrefs, scheduleCue, setTimerPrefs, SIGNAL_PACKS, type SignalPack, type TimerPrefs } from "../lib/timerSound";
+import { getTimerPrefs, scheduleCue, setTimerPrefs, SIGNAL_PACKS, type SignalPack, type TimerPrefs, toggleTimerMuted, useTimerMuted } from "../lib/timerSound";
 import { unlockAudio } from "../lib/audio";
 import { SyncBadge, VersionTag } from "./parts";
 import { Screen } from "./Screen";
@@ -163,6 +163,7 @@ export default function Settings({ email }: { email: string }) {
 function TimerSettings() {
   const [tp, setTp] = useState<TimerPrefs>(getTimerPrefs);
   const update = (p: Partial<TimerPrefs>) => { setTimerPrefs(p); setTp(getTimerPrefs()); };
+  const muted = useTimerMuted();
   function preview() {
     unlockAudio();
     scheduleCue("work", 0); scheduleCue("pip", 1.2); scheduleCue("pip", 1.7); scheduleCue("rest", 2.4); scheduleCue("workLast", 3.6);
@@ -171,6 +172,9 @@ function TimerSettings() {
     <section className="group">
         <h2 className="group-h">Intervalltimer</h2>
         <div className="card stack">
+      <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <input type="checkbox" checked={muted} onChange={() => toggleTimerMuted()} /> Stäng av timerns ljud (Mute)
+      </label>
       <div className="field">
         <label htmlFor="tvol">Volym för signaler: {tp.volume} %</label>
         <input id="tvol" type="range" min={0} max={100} step={5} value={tp.volume} onChange={(e) => update({ volume: Number(e.target.value) })} />
@@ -182,7 +186,7 @@ function TimerSettings() {
         </select>
         <span className="hint">Gäller bara den här enheten. Arbete = stigande tvåton (sista ronden tre toner), vila = fallande ton, pip de sista 3 sekunderna. Klart = firandeljudet ovan.</span>
       </div>
-      <button type="button" className="btn ghost" onClick={preview}>Provlyssna</button>
+      <button type="button" className="btn ghost" onClick={preview} disabled={muted}>{muted ? "Provlyssna (ljudet är av)" : "Provlyssna"}</button>
     </div></section>
   );
 }

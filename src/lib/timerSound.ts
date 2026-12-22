@@ -1,13 +1,19 @@
 // Timerns signaler och inställningar (volym, signalpaket). Per enhet i localStorage, som firandet.
+import { useSyncExternalStore } from "react";
 import { audio, signalOut, tone } from "./audio";
 import { getPrefs, playSound } from "./celebrate";
 import type { CueKind } from "./timer";
 
 export type SignalPack = "classic" | "soft";
-export interface TimerPrefs { volume: number; pack: SignalPack }
+export interface TimerPrefs {
+  volume: number;
+  pack: SignalPack;
+  /** Ljudet avstängt (Mute). Skilt från volymen, så att "på" ger tillbaka samma volym. */
+  muted: boolean;
+}
 
 const KEY = "dagraknare.timerPrefs";
-const DEFAULTS: TimerPrefs = { volume: 80, pack: "classic" };
+const DEFAULTS: TimerPrefs = { volume: 80, pack: "classic", muted: false };
 
 export const SIGNAL_PACKS: [SignalPack, string][] = [["classic", "Klassisk (tydliga pip)"], ["soft", "Mjuk (klockspel)"]];
 
@@ -16,12 +22,28 @@ export function getTimerPrefs(): TimerPrefs {
     const p = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") } as TimerPrefs;
     if (!SIGNAL_PACKS.some(([k]) => k === p.pack)) p.pack = DEFAULTS.pack;
     p.volume = Math.max(0, Math.min(100, Math.round(Number(p.volume)) || 0));
+    p.muted = p.muted === true;
     return p;
   } catch { return DEFAULTS; }
 }
 
 export function setTimerPrefs(p: Partial<TimerPrefs>) {
   try { localStorage.setItem(KEY, JSON.stringify({ ...getTimerPrefs(), ...p })); } catch { /* privat läge */ }
+  muteListeners.forEach((l) => l());
+}
+
+const muteListeners = new Set<() => void>();
+
+/** Läser Mute och uppdaterar när det ändras, från knappen, Inställningar eller Mac-appens tangent M. */
+export function useTimerMuted(): boolean {
+  return useSyncExternalStore(
+    (cb) => { muteListeners.add(cb); return () => { muteListeners.delete(cb); }; },
+    () => getTimerPrefs().muted,
+  );
+}
+
+export function toggleTimerMuted() {
+  setTimerPrefs({ muted: !getTimerPrefs().muted });
 }
 
 /**
@@ -32,6 +54,8 @@ export function setTimerPrefs(p: Partial<TimerPrefs>) {
 export function scheduleCue(kind: CueKind, at = 0) {
   try {
     const prefs = getTimerPrefs();
+    // Mute tystar allt från timern, även klart-ljudet. Vibrationen (Android) påverkas inte.
+    if (prefs.muted) return;
     if (kind === "done") {
       // Firandeljudet har egen volym; det spelas i stället för en egen klart-signal.
       if (at > 0) setTimeout(() => playSound(getPrefs().sound), at * 1000);

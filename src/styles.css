@@ -375,6 +375,16 @@ ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column;
 .round.cancel { background: var(--fill-2); color: var(--ink); }
 .round.pause { background: var(--part-soft); color: var(--part); }
 .round.go { background: var(--accent-soft); color: var(--accent); }
+/* Mute: mindre rund knapp mellan Avsluta och Paus */
+.round.mute { width: 52px; height: 52px; align-self: center; background: var(--fill-2); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; }
+.round.mute::after { display: none; }
+.round.mute.on { background: var(--miss-soft); color: var(--miss); }
+.round.mute svg, .mute-chip svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.round.mute svg path:first-child, .mute-chip svg path:first-child { fill: currentColor; }
+.timer-idle-mute { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+.mute-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 99px; padding: 6px 12px; min-height: 36px; background: var(--fill-2); color: var(--ink); font-size: 14px; font-weight: 500; }
+.mute-chip svg { width: 18px; height: 18px; }
+.mute-chip.on { background: var(--miss-soft); color: var(--miss); }
 .timer-stats { width: 100%; margin-top: 12px; text-align: left; font-size: 15px; }
 .timer-stats .row { min-height: 40px; padding: 8px 0; }
 

@@ -1,6 +1,7 @@
 // Bara i Mac-appen (desktop/): preload-skriptet lägger `window.dagraknareDesktop`.
 // I webbläsaren finns objektet inte, och då gör den här filen ingenting.
 import { fmtClock, PHASE_LABEL } from "./timer";
+import { toggleTimerMuted } from "./timerSound";
 import { elapsedSec, endRun, getTimerRun, pauseRun, resumeRun, runInfo, skipRun, subscribeTimerRun, type Run } from "./timerRun";
 
 export interface DesktopTimerState {
@@ -37,7 +38,7 @@ function isTyping(t: EventTarget | null): boolean {
 
 /**
  * Kortkommandon medan ett pass pågår: mellanslag = paus/fortsätt, ←/→ = hoppa fas,
- * Esc = avsluta. Gäller inte när markören står i ett textfält.
+ * M = ljud av/på, Esc = avsluta. Gäller inte när markören står i ett textfält.
  */
 function onKey(e: KeyboardEvent) {
   const run = getTimerRun();
@@ -49,6 +50,7 @@ function onKey(e: KeyboardEvent) {
     if (e.type === "keydown" && !e.repeat) (run.pausedAt === null ? pauseRun() : resumeRun());
   } else if (e.type === "keydown" && e.key === "ArrowRight" && live) { e.preventDefault(); skipRun(1); }
   else if (e.type === "keydown" && e.key === "ArrowLeft" && live) { e.preventDefault(); skipRun(-1); }
+  else if (e.type === "keydown" && (e.key === "m" || e.key === "M") && !e.repeat) { e.preventDefault(); toggleTimerMuted(); }
   else if (e.type === "keydown" && e.key === "Escape") {
     e.preventDefault();
     if (!live || elapsedSec(run, Date.now()) < 10 || window.confirm("Avsluta passet? Ingenting sparas.")) endRun();
